@@ -1,0 +1,1008 @@
+use chrono::{DateTime, SecondsFormat, Utc};
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::collections::{HashMap, HashSet};
+use uuid::Uuid;
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("Falha no banco local. Verifique o espaço e as permissões e tente novamente.")]
+    Sql(#[from] rusqlite::Error),
+    #[error("Não foi possível acessar o arquivo selecionado.")]
+    File(#[from] std::io::Error),
+    #[error("Formato inválido ou versão de backup incompatível.")]
+    Format(#[from] serde_json::Error),
+    #[error("Dados inválidos ou desatualizados. Verifique a operação.")]
+    Invalid,
+}
+pub type Result<T> = std::result::Result<T, Error>;
+
+const MAX_VERSIONS_PER_NOTE: i64 = 30;
+const MAX_TAGS_PER_NOTE: usize = 20;
+
+fn check(ok: bool) -> Result<()> {
+    if ok {
+        Ok(())
+    } else {
+        Err(Error::Invalid)
+    }
+}
+
+fn now() -> String {
+    Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true)
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Project {
+    id: String,
+    name: String,
+    created_at: String,
+    updated_at: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Note {
+    id: String,
+    project_id: String,
+    title: String,
+    body_markdown: String,
+    created_at: String,
+    updated_at: String,
+    #[serde(default)]
+    revision: i64,
+    #[serde(default)]
+    favorite: bool,
+    #[serde(default)]
+    archived_at: Option<String>,
+    #[serde(default)]
+    deleted_at: Option<String>,
+    #[serde(default)]
+    tags: Vec<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteSummary {
+    id: String,
+    project_id: String,
+    title: String,
+    preview: String,
+    created_at: String,
+    updated_at: String,
+    revision: i64,
+    favorite: bool,
+    archived_at: Option<String>,
+    deleted_at: Option<String>,
+    tags: Vec<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TagCount {
+    name: String,
+    count: usize,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkspaceLoad {
+    projects: Vec<Project>,
+    notes: Vec<NoteSummary>,
+    tags: Vec<TagCount>,
+    preferences: Value,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteVersion {
+    id: String,
+    note_id: String,
+    title: String,
+    body_markdown: String,
+    created_at: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteVersionSummary {
+    id: String,
+    note_id: String,
+    title: String,
+    preview: String,
+    created_at: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Backup {
+    schema_version: u8,
+    exported_at: String,
+    pub projects: Vec<Project>,
+    pub notes: Vec<Note>,
+    #[serde(default)]
+    pub versions: Vec<NoteVersion>,
+    preferences: Value,
+}
+
+fn preview_of(body: &str) -> String {
+    let mut out = String::with_capacity(body.len().min(280));
+    let mut rest = body;
+    while let Some(pos) = rest.find("data:image/") {
+        out.push_str(&rest[..pos]);
+        rest = &rest[pos..];
+        if let Some(end) = rest.find(')') {
+            rest = &rest[end..];
+        } else {
+            rest = "";
+            break;
+        }
+        if out.len() >= 280 {
+            break;
+        }
+    }
+    if out.len() < 280 {
+        out.push_str(rest);
+    }
+    out.chars().take(280).collect()
+}
+
+fn normalize_tags(input: &[String]) -> Vec<String> {
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for raw in input {
+        let cleaned = raw
+            .trim()
+            .trim_start_matches('#')
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        if cleaned.is_empty() {
+            continue;
+        }
+        let limited: String = cleaned.chars().take(40).collect();
+        let key = limited.to_lowercase();
+        if seen.insert(key) {
+            out.push(limited);
+            if out.len() >= MAX_TAGS_PER_NOTE {
+                break;
+            }
+        }
+    }
+    out
+}
+
+fn valid_id(id: &str) -> bool {
+    Uuid::parse_str(id).is_ok()
+}
+
+fn valid_date(s: &str) -> bool {
+    DateTime::parse_from_rfc3339(s).is_ok()
+}
+
+fn validate_features(v: &Value) -> bool {
+    let Some(obj) = v.as_object() else {
+        return false;
+    };
+    obj.iter().all(|(k, val)| {
+        matches!(
+            k.as_str(),
+            "favorites" | "tags" | "recents" | "archive" | "trash" | "history"
+        ) && val.is_boolean()
+    })
+}
+
+fn validate_preferences(p: &Value) -> Result<()> {
+    for (k, v) in p.as_object().ok_or(Error::Invalid)? {
+        let s = v.as_str().unwrap_or("");
+        check(match k.as_str() {
+            "theme" => matches!(s, "system" | "light" | "dark"),
+            "language" => matches!(s, "system" | "pt-BR" | "en"),
+            "editorMode" => matches!(s, "markdown" | "visual"),
+            "noteSort" => matches!(s, "updated-desc" | "title-asc" | "created-desc"),
+            "lastProjectId" | "lastNoteId" => valid_id(s) || v.is_null(),
+            "projectsWidth" => v.as_u64().is_some_and(|n| (200..=320).contains(&n)),
+            "notesWidth" => v.as_u64().is_some_and(|n| (280..=440).contains(&n)),
+            "features" => validate_features(v),
+            "checkUpdates" => v.is_boolean(),
+            _ => false,
+        })?;
+    }
+    Ok(())
+}
+
+impl Backup {
+    pub fn validate(&self) -> Result<()> {
+        check(matches!(self.schema_version, 1 | 2) && valid_date(&self.exported_at))?;
+        validate_preferences(&self.preferences)?;
+        let mut projects = HashSet::new();
+        for p in &self.projects {
+            check(
+                valid_id(&p.id)
+                    && projects.insert(&p.id)
+                    && !p.name.trim().is_empty()
+                    && valid_date(&p.created_at)
+                    && valid_date(&p.updated_at),
+            )?;
+        }
+        let mut notes = HashSet::new();
+        for n in &self.notes {
+            check(
+                valid_id(&n.id)
+                    && notes.insert(&n.id)
+                    && projects.contains(&n.project_id)
+                    && valid_date(&n.created_at)
+                    && valid_date(&n.updated_at)
+                    && n.archived_at.as_deref().is_none_or(valid_date)
+                    && n.deleted_at.as_deref().is_none_or(valid_date)
+                    && n.revision >= 0
+                    && n.revision < i64::MAX,
+            )?;
+        }
+        let mut versions = HashSet::new();
+        for v in &self.versions {
+            check(
+                valid_id(&v.id)
+                    && versions.insert(&v.id)
+                    && notes.contains(&v.note_id)
+                    && valid_date(&v.created_at),
+            )?;
+        }
+        Ok(())
+    }
+}
+
+pub fn init(db: &mut Connection) -> Result<()> {
+    db.busy_timeout(std::time::Duration::from_secs(5))?;
+    db.execute_batch("PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;")?;
+    let tx = db.transaction()?;
+    let mut version: i64 = tx.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    if version == 0 {
+        tx.execute_batch(include_str!("../migrations/001.sql"))?;
+        version = 1;
+    }
+    if version == 1 {
+        tx.execute_batch(include_str!("../migrations/002.sql"))?;
+        version = 2;
+    }
+    if version != 2 {
+        return Err(Error::Invalid);
+    }
+    tx.execute_batch(
+        "UPDATE notes SET (title,body,updated,revision) =
+      (SELECT title,body,updated,revision+1 FROM note_drafts WHERE id=notes.id)
+      WHERE EXISTS (SELECT 1 FROM note_drafts WHERE id=notes.id AND revision=notes.revision);
+      DELETE FROM note_drafts;",
+    )?;
+    tx.commit()?;
+    Ok(())
+}
+
+fn load_note_tags_map(db: &Connection) -> Result<HashMap<String, Vec<String>>> {
+    let mut stmt = db.prepare(
+        "SELECT nt.note_id, t.name FROM note_tags nt
+         JOIN tags t ON t.id = nt.tag_id
+         ORDER BY lower(t.name)",
+    )?;
+    let mut map: HashMap<String, Vec<String>> = HashMap::new();
+    let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+    for row in rows {
+        let (note_id, tag) = row?;
+        map.entry(note_id).or_default().push(tag);
+    }
+    Ok(map)
+}
+
+fn set_note_tags(tx: &Connection, note_id: &str, tags: &[String]) -> Result<()> {
+    tx.execute("DELETE FROM note_tags WHERE note_id=?", [note_id])?;
+    for name in normalize_tags(tags) {
+        let existing: Option<String> = tx
+            .query_row(
+                "SELECT id FROM tags WHERE name = ? COLLATE NOCASE",
+                [&name],
+                |r| r.get(0),
+            )
+            .optional()?;
+        let tag_id = match existing {
+            Some(id) => id,
+            None => {
+                let id = Uuid::new_v4().to_string();
+                tx.execute("INSERT INTO tags(id, name) VALUES(?, ?)", params![id, name])?;
+                id
+            }
+        };
+        tx.execute(
+            "INSERT OR IGNORE INTO note_tags(note_id, tag_id) VALUES(?, ?)",
+            params![note_id, tag_id],
+        )?;
+    }
+    tx.execute(
+        "DELETE FROM tags WHERE id NOT IN (SELECT DISTINCT tag_id FROM note_tags)",
+        [],
+    )?;
+    Ok(())
+}
+
+fn record_version(tx: &Connection, note_id: &str, title: &str, body: &str, at: &str) -> Result<()> {
+    if body.trim().is_empty() && (title.trim().is_empty() || title == "Sem título") {
+        return Ok(());
+    }
+    let last: Option<(String, String)> = tx
+        .query_row(
+            "SELECT title, body FROM note_versions WHERE note_id=? ORDER BY created DESC, rowid DESC LIMIT 1",
+            [note_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    if let Some((lt, lb)) = last {
+        if lt == title && lb == body {
+            return Ok(());
+        }
+    }
+    let id = Uuid::new_v4().to_string();
+    tx.execute(
+        "INSERT INTO note_versions(id, note_id, title, body, created) VALUES(?, ?, ?, ?, ?)",
+        params![id, note_id, title, body, at],
+    )?;
+    tx.execute(
+        "DELETE FROM note_versions WHERE note_id=?1 AND id NOT IN (
+           SELECT id FROM note_versions WHERE note_id=?1 ORDER BY created DESC, rowid DESC LIMIT ?2
+         )",
+        params![note_id, MAX_VERSIONS_PER_NOTE],
+    )?;
+    Ok(())
+}
+
+pub fn snapshot(db: &Connection) -> Result<Backup> {
+    let mut stmt = db.prepare("SELECT id,name,created,updated FROM projects ORDER BY created,rowid")?;
+    let projects = stmt
+        .query_map([], |r| {
+            Ok(Project {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                created_at: r.get(2)?,
+                updated_at: r.get(3)?,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    let mut tags_map = load_note_tags_map(db)?;
+    let mut stmt = db.prepare(
+        "SELECT id,project,title,body,created,updated,revision,pinned,archived_at,deleted_at
+         FROM notes ORDER BY updated DESC,rowid DESC",
+    )?;
+    let notes = stmt
+        .query_map([], |r| {
+            let id: String = r.get(0)?;
+            let tags = tags_map.remove(&id).unwrap_or_default();
+            Ok(Note {
+                id,
+                project_id: r.get(1)?,
+                title: r.get(2)?,
+                body_markdown: r.get(3)?,
+                created_at: r.get(4)?,
+                updated_at: r.get(5)?,
+                revision: r.get(6)?,
+                favorite: r.get::<_, i64>(7)? != 0,
+                archived_at: r.get(8)?,
+                deleted_at: r.get(9)?,
+                tags,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    let mut stmt = db.prepare(
+        "SELECT id,note_id,title,body,created FROM note_versions ORDER BY created DESC,rowid DESC",
+    )?;
+    let versions = stmt
+        .query_map([], |r| {
+            Ok(NoteVersion {
+                id: r.get(0)?,
+                note_id: r.get(1)?,
+                title: r.get(2)?,
+                body_markdown: r.get(3)?,
+                created_at: r.get(4)?,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    let data: Option<String> = db
+        .query_row("SELECT data FROM preferences", [], |r| r.get(0))
+        .optional()?;
+    Ok(Backup {
+        schema_version: 2,
+        exported_at: now(),
+        projects,
+        notes,
+        versions,
+        preferences: serde_json::from_str(data.as_deref().unwrap_or("{}"))?,
+    })
+}
+
+pub fn load_workspace(db: &Connection) -> Result<WorkspaceLoad> {
+    let mut stmt = db.prepare("SELECT id,name,created,updated FROM projects ORDER BY created,rowid")?;
+    let projects = stmt
+        .query_map([], |r| {
+            Ok(Project {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                created_at: r.get(2)?,
+                updated_at: r.get(3)?,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    let mut tags_map = load_note_tags_map(db)?;
+    let mut stmt = db.prepare(
+        "SELECT id,project,title,body,created,updated,revision,pinned,archived_at,deleted_at
+         FROM notes ORDER BY updated DESC,rowid DESC",
+    )?;
+    let notes: Vec<NoteSummary> = stmt
+        .query_map([], |r| {
+            let id: String = r.get(0)?;
+            let body: String = r.get(3)?;
+            let tags = tags_map.remove(&id).unwrap_or_default();
+            Ok(NoteSummary {
+                id,
+                project_id: r.get(1)?,
+                title: r.get(2)?,
+                preview: preview_of(&body),
+                created_at: r.get(4)?,
+                updated_at: r.get(5)?,
+                revision: r.get(6)?,
+                favorite: r.get::<_, i64>(7)? != 0,
+                archived_at: r.get(8)?,
+                deleted_at: r.get(9)?,
+                tags,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    let mut stmt = db.prepare(
+        "SELECT t.name, COUNT(nt.note_id)
+         FROM tags t
+         JOIN note_tags nt ON nt.tag_id = t.id
+         JOIN notes n ON n.id = nt.note_id
+         WHERE n.deleted_at IS NULL
+         GROUP BY t.id
+         ORDER BY lower(t.name)",
+    )?;
+    let tags = stmt
+        .query_map([], |r| {
+            Ok(TagCount {
+                name: r.get(0)?,
+                count: r.get::<_, i64>(1)? as usize,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    let data: Option<String> = db
+        .query_row("SELECT data FROM preferences", [], |r| r.get(0))
+        .optional()?;
+    Ok(WorkspaceLoad {
+        projects,
+        notes,
+        tags,
+        preferences: serde_json::from_str(data.as_deref().unwrap_or("{}"))?,
+    })
+}
+
+pub fn load_note(db: &Connection, id: &str) -> Result<Note> {
+    let mut note = db
+        .query_row(
+            "SELECT id,project,title,body,created,updated,revision,pinned,archived_at,deleted_at
+             FROM notes WHERE id=?",
+            [id],
+            |r| {
+                Ok(Note {
+                    id: r.get(0)?,
+                    project_id: r.get(1)?,
+                    title: r.get(2)?,
+                    body_markdown: r.get(3)?,
+                    created_at: r.get(4)?,
+                    updated_at: r.get(5)?,
+                    revision: r.get(6)?,
+                    favorite: r.get::<_, i64>(7)? != 0,
+                    archived_at: r.get(8)?,
+                    deleted_at: r.get(9)?,
+                    tags: Vec::new(),
+                })
+            },
+        )
+        .optional()?
+        .ok_or(Error::Invalid)?;
+    let mut stmt = db.prepare(
+        "SELECT t.name FROM note_tags nt JOIN tags t ON t.id = nt.tag_id
+         WHERE nt.note_id=? ORDER BY lower(t.name)",
+    )?;
+    note.tags = stmt
+        .query_map([id], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(note)
+}
+
+fn prefs(db: &Connection, value: &Value) -> Result<()> {
+    validate_preferences(value)?;
+    db.execute("INSERT OR REPLACE INTO preferences VALUES(1,?)", [value.to_string()])?;
+    Ok(())
+}
+
+pub fn restore(db: &mut Connection, backup: Backup) -> Result<()> {
+    backup.validate()?;
+    let tx = db.transaction()?;
+    tx.execute("DELETE FROM projects", [])?;
+    tx.execute("DELETE FROM tags", [])?;
+    for p in backup.projects {
+        tx.execute(
+            "INSERT INTO projects VALUES(?,?,?,?)",
+            params![p.id, p.name, p.created_at, p.updated_at],
+        )?;
+    }
+    for n in backup.notes {
+        tx.execute(
+            "INSERT INTO notes(id,project,title,body,created,updated,revision,pinned,archived_at,deleted_at)
+             VALUES(?,?,?,?,?,?,?,?,?,?)",
+            params![
+                n.id,
+                n.project_id,
+                n.title,
+                n.body_markdown,
+                n.created_at,
+                n.updated_at,
+                n.revision,
+                i64::from(n.favorite),
+                n.archived_at,
+                n.deleted_at
+            ],
+        )?;
+        if !n.tags.is_empty() {
+            set_note_tags(&tx, &n.id, &n.tags)?;
+        }
+    }
+    for v in backup.versions {
+        tx.execute(
+            "INSERT INTO note_versions(id,note_id,title,body,created) VALUES(?,?,?,?,?)",
+            params![v.id, v.note_id, v.title, v.body_markdown, v.created_at],
+        )?;
+    }
+    prefs(&tx, &backup.preferences)?;
+    tx.execute("INSERT INTO notes_fts(notes_fts,rank) VALUES('integrity-check',1)", [])?;
+    tx.commit()?;
+    Ok(())
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "op", rename_all = "camelCase")]
+pub enum Action {
+    Load,
+    Note { id: String },
+    Project { id: Option<String>, name: String },
+    DeleteProject { id: String, count: usize },
+    Create { project: String, title: String, body: String },
+    DeleteNote { id: String },
+    TrashNote { id: String },
+    RestoreNote { id: String },
+    EmptyTrash,
+    Favorite { id: String, favorite: bool },
+    Archive { id: String, archived: bool },
+    SetTags { id: String, tags: Vec<String> },
+    ListVersions { id: String },
+    GetVersion { id: String },
+    #[serde(rename_all = "camelCase")]
+    RestoreVersion { note_id: String, version_id: String },
+    Move { id: String, project: String },
+    RenameNote { id: String, title: String, revision: i64 },
+    Write { id: String, title: String, body: String, revision: i64, draft: bool },
+    Preferences { value: Value },
+    Search { query: String },
+}
+
+pub fn execute(db: &mut Connection, action: Action) -> Result<Value> {
+    let time = now();
+    let key = Uuid::new_v4().to_string();
+    let changed = match action {
+        Action::Load => return Ok(serde_json::to_value(load_workspace(db)?)?),
+        Action::Note { id } => return Ok(serde_json::to_value(load_note(db, &id)?)?),
+        Action::Project { id, name } => {
+            let name = name.trim();
+            check(!name.is_empty())?;
+            if let Some(id) = id {
+                db.execute(
+                    "UPDATE projects SET name=?,updated=? WHERE id=?",
+                    params![name, time, id],
+                )?
+            } else {
+                db.execute(
+                    "INSERT INTO projects VALUES(?1,?2,?3,?3)",
+                    params![key, name, time],
+                )?;
+                return Ok(json!(key));
+            }
+        }
+        Action::DeleteProject { id, count } => {
+            let tx = db.transaction()?;
+            let n = tx.execute(
+                "DELETE FROM projects WHERE id=?1 AND (SELECT count(*) FROM notes WHERE project=?1)=?2",
+                params![id, count],
+            )?;
+            check(n == 1)?;
+            tx.execute(
+                "DELETE FROM tags WHERE id NOT IN (SELECT DISTINCT tag_id FROM note_tags)",
+                [],
+            )?;
+            tx.commit()?;
+            1
+        }
+        Action::Create { project, title, body } => {
+            db.execute(
+                "INSERT INTO notes(id,project,title,body,created,updated) VALUES(?1,?2,?3,?4,?5,?5)",
+                params![key, project, title, body, time],
+            )?;
+            return Ok(json!(key));
+        }
+        Action::DeleteNote { id } => {
+            let tx = db.transaction()?;
+            let n = tx.execute("DELETE FROM notes WHERE id=?", [id])?;
+            check(n == 1)?;
+            tx.execute(
+                "DELETE FROM tags WHERE id NOT IN (SELECT DISTINCT tag_id FROM note_tags)",
+                [],
+            )?;
+            tx.commit()?;
+            1
+        }
+        Action::TrashNote { id } => {
+            let tx = db.transaction()?;
+            let n = tx.execute(
+                "UPDATE notes SET deleted_at=?, updated=? WHERE id=? AND deleted_at IS NULL",
+                params![time, time, id],
+            )?;
+            check(n == 1)?;
+            tx.execute("DELETE FROM note_drafts WHERE id=?", [id])?;
+            tx.commit()?;
+            1
+        }
+        Action::RestoreNote { id } => db.execute(
+            "UPDATE notes SET deleted_at=NULL, updated=? WHERE id=? AND deleted_at IS NOT NULL",
+            params![time, id],
+        )?,
+        Action::EmptyTrash => {
+            let tx = db.transaction()?;
+            tx.execute("DELETE FROM notes WHERE deleted_at IS NOT NULL", [])?;
+            tx.execute(
+                "DELETE FROM tags WHERE id NOT IN (SELECT DISTINCT tag_id FROM note_tags)",
+                [],
+            )?;
+            tx.commit()?;
+            return Ok(Value::Null);
+        }
+        Action::Favorite { id, favorite } => db.execute(
+            "UPDATE notes SET pinned=? WHERE id=? AND deleted_at IS NULL",
+            params![i64::from(favorite), id],
+        )?,
+        Action::Archive { id, archived } => db.execute(
+            "UPDATE notes SET archived_at=?, updated=? WHERE id=? AND deleted_at IS NULL",
+            params![if archived { Some(time.as_str()) } else { None }, time, id],
+        )?,
+        Action::SetTags { id, tags } => {
+            let tx = db.transaction()?;
+            let exists: Option<i64> = tx
+                .query_row("SELECT 1 FROM notes WHERE id=? AND deleted_at IS NULL", [&id], |r| {
+                    r.get(0)
+                })
+                .optional()?;
+            check(exists.is_some())?;
+            set_note_tags(&tx, &id, &tags)?;
+            tx.commit()?;
+            return Ok(serde_json::to_value(normalize_tags(&tags))?);
+        }
+        Action::ListVersions { id } => {
+            let mut stmt = db.prepare(
+                "SELECT id, note_id, title, body, created FROM note_versions
+                 WHERE note_id=? ORDER BY created DESC, rowid DESC",
+            )?;
+            let rows: Vec<NoteVersionSummary> = stmt
+                .query_map([id], |r| {
+                    let body: String = r.get(3)?;
+                    Ok(NoteVersionSummary {
+                        id: r.get(0)?,
+                        note_id: r.get(1)?,
+                        title: r.get(2)?,
+                        preview: preview_of(&body),
+                        created_at: r.get(4)?,
+                    })
+                })?
+                .collect::<rusqlite::Result<_>>()?;
+            return Ok(serde_json::to_value(rows)?);
+        }
+        Action::GetVersion { id } => {
+            let ver = db
+                .query_row(
+                    "SELECT id, note_id, title, body, created FROM note_versions WHERE id=?",
+                    [id],
+                    |r| {
+                        Ok(NoteVersion {
+                            id: r.get(0)?,
+                            note_id: r.get(1)?,
+                            title: r.get(2)?,
+                            body_markdown: r.get(3)?,
+                            created_at: r.get(4)?,
+                        })
+                    },
+                )
+                .optional()?
+                .ok_or(Error::Invalid)?;
+            return Ok(serde_json::to_value(ver)?);
+        }
+        Action::RestoreVersion { note_id, version_id } => {
+            let tx = db.transaction()?;
+            let current: Option<(String, String)> = tx
+                .query_row(
+                    "SELECT title, body FROM notes WHERE id=? AND deleted_at IS NULL",
+                    [&note_id],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .optional()?;
+            let (cur_title, cur_body) = current.ok_or(Error::Invalid)?;
+            let target: Option<(String, String)> = tx
+                .query_row(
+                    "SELECT title, body FROM note_versions WHERE id=? AND note_id=?",
+                    params![version_id, note_id],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .optional()?;
+            let (ver_title, ver_body) = target.ok_or(Error::Invalid)?;
+            record_version(&tx, &note_id, &cur_title, &cur_body, &time)?;
+            check(
+                tx.execute(
+                    "UPDATE notes SET title=?, body=?, updated=?, revision=revision+1 WHERE id=?",
+                    params![ver_title, ver_body, time, note_id],
+                )? == 1,
+            )?;
+            tx.execute("DELETE FROM note_drafts WHERE id=?", [&note_id])?;
+            tx.commit()?;
+            return Ok(serde_json::to_value(load_note(db, &note_id)?)?);
+        }
+        Action::Move { id, project } => db.execute(
+            "UPDATE notes SET project=?,updated=? WHERE id=?",
+            params![project, time, id],
+        )?,
+        Action::RenameNote { id, title, revision } => {
+            let title = if title.trim().is_empty() {
+                "Sem título"
+            } else {
+                title.trim()
+            };
+            let tx = db.transaction()?;
+            let prev: Option<(String, String)> = tx
+                .query_row(
+                    "SELECT title, body FROM notes WHERE id=? AND revision=?",
+                    params![id, revision],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .optional()?;
+            let (old_title, old_body) = prev.ok_or(Error::Invalid)?;
+            if old_title != title {
+                record_version(&tx, &id, &old_title, &old_body, &time)?;
+            }
+            check(
+                tx.execute(
+                    "UPDATE notes SET title=?,updated=?,revision=revision+1 WHERE id=? AND revision=?",
+                    params![title, time, id, revision],
+                )? == 1,
+            )?;
+            tx.execute("DELETE FROM note_drafts WHERE id=?", [id])?;
+            tx.commit()?;
+            return Ok(json!(time));
+        }
+        Action::Write { id, title, body, revision, draft } => {
+            let title = if title.trim().is_empty() {
+                "Sem título"
+            } else {
+                &title
+            };
+            let tx = db.transaction()?;
+            if draft {
+                check(
+                    tx.execute(
+                        "INSERT OR REPLACE INTO note_drafts SELECT id,?1,?2,revision,?3 FROM notes WHERE id=?4 AND revision=?5",
+                        params![title, body, time, id, revision],
+                    )? == 1,
+                )?;
+            } else {
+                let prev: Option<(String, String)> = tx
+                    .query_row(
+                        "SELECT title, body FROM notes WHERE id=? AND revision=?",
+                        params![id, revision],
+                        |r| Ok((r.get(0)?, r.get(1)?)),
+                    )
+                    .optional()?;
+                let (old_title, old_body) = prev.ok_or(Error::Invalid)?;
+                if old_title != title || old_body != body {
+                    record_version(&tx, &id, &old_title, &old_body, &time)?;
+                }
+                check(
+                    tx.execute(
+                        "UPDATE notes SET title=?,body=?,updated=?,revision=revision+1 WHERE id=? AND revision=?",
+                        params![title, body, time, id, revision],
+                    )? == 1,
+                )?;
+                tx.execute("DELETE FROM note_drafts WHERE id=?", [id])?;
+            }
+            tx.commit()?;
+            return Ok(json!(time));
+        }
+        Action::Preferences { value } => {
+            prefs(db, &value)?;
+            1
+        }
+        Action::Search { query } => {
+            let terms = query
+                .split(|c: char| !c.is_alphanumeric())
+                .filter(|s| !s.is_empty())
+                .take(32)
+                .map(|s| format!("\"{s}\"*"))
+                .collect::<Vec<_>>()
+                .join(" AND ");
+            if terms.is_empty() {
+                return Ok(json!([]));
+            }
+            let mut stmt = db.prepare(
+                "SELECT n.id,snippet(notes_fts,1,'','','…',12)
+                FROM notes_fts JOIN notes n ON notes_fts.rowid=n.rowid
+                WHERE notes_fts MATCH ? AND n.deleted_at IS NULL
+                ORDER BY bm25(notes_fts,5,1),n.updated DESC LIMIT 100",
+            )?;
+            let rows = stmt.query_map([terms], |r| {
+                Ok(json!({"id":r.get::<_,String>(0)?,"snippet":r.get::<_,String>(1)?}))
+            })?;
+            return Ok(Value::Array(rows.collect::<rusqlite::Result<_>>()?));
+        }
+    };
+    check(changed == 1)?;
+    Ok(Value::Null)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn act(db: &mut Connection, value: Value) -> Value {
+        execute(db, serde_json::from_value(value).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn recovery_search_and_restore() -> Result<()> {
+        let folder = tempfile::tempdir()?;
+        let path = folder.path().join("noteca.sqlite3");
+        let mut db = Connection::open(&path)?;
+        init(&mut db)?;
+        let p = act(&mut db, json!({"op":"project","name":" Trabalho "}));
+        let n = act(&mut db, json!({"op":"create","project":p,"title":"Nota","body":""}));
+        let write = json!({"op":"write","id":n,"title":"Nota","body":"Ação","draft":true,"revision":0});
+        act(&mut db, write.clone());
+        drop(db);
+        let mut db = Connection::open(path)?;
+        init(&mut db)?;
+        assert!(execute(&mut db, serde_json::from_value(write)?).is_err());
+        let hits = act(&mut db, json!({"op":"search","query":"aca"}));
+        assert_eq!(hits[0]["id"], n);
+        let backup = snapshot(&db)?;
+        assert_eq!(backup.projects[0].name, "Trabalho");
+        assert_eq!(backup.notes[0].body_markdown, "Ação");
+        act(&mut db, json!({"op":"deleteProject","id":p,"count":1}));
+        assert!(snapshot(&db)?.notes.is_empty());
+        restore(&mut db, backup)?;
+        let mut invalid = snapshot(&db)?;
+        invalid.notes[0].project_id = Uuid::new_v4().to_string();
+        assert!(restore(&mut db, invalid).is_err());
+        assert_eq!(snapshot(&db)?.notes[0].id, n);
+        Ok(())
+    }
+
+    #[test]
+    fn rollback_during_restore() -> Result<()> {
+        let mut db = Connection::open_in_memory()?;
+        init(&mut db)?;
+        act(&mut db, json!({"op":"project","name":"Original"}));
+        let backup = snapshot(&db)?;
+        db.execute_batch(
+            "CREATE TRIGGER reject BEFORE INSERT ON projects BEGIN SELECT RAISE(ABORT,'test'); END;",
+        )?;
+        assert!(restore(&mut db, backup).is_err());
+        assert_eq!(snapshot(&db)?.projects[0].name, "Original");
+        Ok(())
+    }
+
+    #[test]
+    fn lazy_load_and_rename_note() -> Result<()> {
+        let mut db = Connection::open_in_memory()?;
+        init(&mut db)?;
+        let p = act(&mut db, json!({"op":"project","name":"Docs"}));
+        let body = "![Imagem colada](data:image/png;base64,AAAA) Resumo importante";
+        let n = act(&mut db, json!({"op":"create","project":p,"title":"Inicial","body":body}));
+        let loaded = act(&mut db, json!({"op":"load"}));
+        assert!(loaded["notes"][0].get("bodyMarkdown").is_none());
+        let preview = loaded["notes"][0]["preview"].as_str().unwrap_or("");
+        assert!(!preview.contains("base64"));
+        assert!(preview.contains("Resumo importante"));
+        let full = act(&mut db, json!({"op":"note","id":n}));
+        assert_eq!(full["bodyMarkdown"], body);
+        act(&mut db, json!({"op":"renameNote","id":n,"title":"Renomeada","revision":0}));
+        let renamed = act(&mut db, json!({"op":"note","id":n}));
+        assert_eq!(renamed["title"], "Renomeada");
+        assert_eq!(renamed["bodyMarkdown"], body);
+        assert_eq!(renamed["revision"], 1);
+        act(&mut db, json!({"op":"preferences","value":{"language":"en"}}));
+        assert_eq!(act(&mut db, json!({"op":"load"}))["preferences"]["language"], "en");
+        assert!(execute(
+            &mut db,
+            serde_json::from_value(json!({"op":"preferences","value":{"language":"xx"}}))?
+        )
+        .is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn phase4_favorites_tags_archive_trash_and_history() -> Result<()> {
+        let mut db = Connection::open_in_memory()?;
+        init(&mut db)?;
+        let p = act(&mut db, json!({"op":"project","name":"Pessoal"}));
+        let n = act(&mut db, json!({"op":"create","project":p,"title":"Diário","body":"Versão 1"}));
+
+        // Favorites & tags
+        act(&mut db, json!({"op":"favorite","id":n,"favorite":true}));
+        act(&mut db, json!({"op":"setTags","id":n,"tags":["#Estudo","estudo","  Ideias  "]}));
+        let loaded = act(&mut db, json!({"op":"load"}));
+        assert_eq!(loaded["notes"][0]["favorite"], true);
+        assert_eq!(loaded["notes"][0]["tags"], json!(["Estudo", "Ideias"]));
+        assert_eq!(loaded["tags"].as_array().unwrap().len(), 2);
+
+        // History on write + restore version
+        act(&mut db, json!({"op":"write","id":n,"title":"Diário","body":"Versão 2","revision":0,"draft":false}));
+        let versions = act(&mut db, json!({"op":"listVersions","id":n}));
+        assert_eq!(versions.as_array().unwrap().len(), 1);
+        let v1_id = versions[0]["id"].as_str().unwrap().to_owned();
+        let v1 = act(&mut db, json!({"op":"getVersion","id":v1_id}));
+        assert_eq!(v1["bodyMarkdown"], "Versão 1");
+        let restored = act(&mut db, json!({"op":"restoreVersion","noteId":n,"versionId":v1_id}));
+        assert_eq!(restored["bodyMarkdown"], "Versão 1");
+        assert_eq!(act(&mut db, json!({"op":"listVersions","id":n})).as_array().unwrap().len(), 2);
+
+        // Archive & unarchive
+        act(&mut db, json!({"op":"archive","id":n,"archived":true}));
+        assert!(act(&mut db, json!({"op":"note","id":n}))["archivedAt"].is_string());
+        act(&mut db, json!({"op":"archive","id":n,"archived":false}));
+        assert!(act(&mut db, json!({"op":"note","id":n}))["archivedAt"].is_null());
+
+        // Trash hides from search & restores cleanly
+        act(&mut db, json!({"op":"trashNote","id":n}));
+        assert!(act(&mut db, json!({"op":"search","query":"Versao"})).as_array().unwrap().is_empty());
+        act(&mut db, json!({"op":"restoreNote","id":n}));
+        assert_eq!(act(&mut db, json!({"op":"search","query":"Versao"})).as_array().unwrap().len(), 1);
+
+        // Backup v2 preserves tags, favorite & versions
+        let bkp = snapshot(&db)?;
+        assert_eq!(bkp.schema_version, 2);
+        assert!(bkp.notes[0].favorite);
+        assert_eq!(bkp.notes[0].tags.len(), 2);
+        assert_eq!(bkp.versions.len(), 2);
+
+        // Empty trash removes trashed notes & cleans orphan tags
+        act(&mut db, json!({"op":"trashNote","id":n}));
+        act(&mut db, json!({"op":"emptyTrash"}));
+        assert!(act(&mut db, json!({"op":"load"}))["notes"].as_array().unwrap().is_empty());
+        assert!(act(&mut db, json!({"op":"load"}))["tags"].as_array().unwrap().is_empty());
+
+        // Restore v2 backup brings everything back
+        restore(&mut db, bkp)?;
+        assert_eq!(act(&mut db, json!({"op":"note","id":n}))["tags"], json!(["Estudo", "Ideias"]));
+        assert_eq!(act(&mut db, json!({"op":"listVersions","id":n})).as_array().unwrap().len(), 2);
+
+        // Preferences feature flags validation
+        act(&mut db, json!({"op":"preferences","value":{"features":{"favorites":false,"trash":true}}}));
+        assert_eq!(act(&mut db, json!({"op":"load"}))["preferences"]["features"]["favorites"], false);
+        assert!(execute(
+            &mut db,
+            serde_json::from_value(json!({"op":"preferences","value":{"features":{"unknown":true}}}))?
+        )
+        .is_err());
+        Ok(())
+    }
+}

@@ -1,0 +1,49 @@
+.versionLine {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--nt-text);
+}
+
+.notes {
+  border: 1px solid var(--nt-border);
+  border-radius: var(--nt-radius-control);
+  background: var(--nt-surface);
+  padding: 12px;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.notes pre {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 13px/1.55 var(--nt-font-ui);
+  color: var(--nt-text);
+}
+
+.progressWrap {
+  display: grid;
+  gap: 6px;
+}
+
+.progressBar {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--nt-surface);
+  border: 1px solid var(--nt-border);
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  background: var(--nt-accent);
+  transition: width 150ms ease;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}

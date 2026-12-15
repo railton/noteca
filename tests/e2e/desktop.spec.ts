@@ -1,0 +1,512 @@
+import { test, expect } from "@playwright/test";
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    type Row = Record<string, unknown>;
+    const notes: Row[] = JSON.parse(sessionStorage.getItem("notes") ?? "[]"),
+      projects: Row[] = JSON.parse(sessionStorage.getItem("projects") ?? "[]"),
+      versions: Row[] = JSON.parse(sessionStorage.getItem("versions") ?? "[]"),
+      preferences: Row = JSON.parse(
+        sessionStorage.getItem("preferences") ?? "{}",
+      );
+    const persist = () => {
+      sessionStorage.setItem("notes", JSON.stringify(notes));
+      sessionStorage.setItem("projects", JSON.stringify(projects));
+      sessionStorage.setItem("versions", JSON.stringify(versions));
+      sessionStorage.setItem("preferences", JSON.stringify(preferences));
+    };
+    Object.assign(window, {
+      __TAURI_INTERNALS__: {
+        invoke: async (
+          _: string,
+          { input }: { input: { kind?: string; action?: Row } },
+        ) => {
+          if (input.kind === "clipboardImage") return null;
+          if (input.kind === "checkUpdate") {
+            const mock = sessionStorage.getItem("mockUpdate");
+            if (mock) return JSON.parse(mock);
+            return {
+              available: false,
+              currentVersion: "0.1.0",
+              canAutoInstall: true,
+              releasesUrl: "https://github.com/railton/noteca/releases/latest",
+            };
+          }
+          if (input.kind === "installUpdate") return { installed: true };
+          if (input.kind === "openReleases") return true;
+          const a = input.action!;
+          const date = new Date().toISOString();
+          switch (a.op) {
+            case "load": {
+              const counts = new Map<string, number>();
+              for (const n of notes) {
+                if (n.deletedAt) continue;
+                for (const tag of (n.tags as string[] | undefined) ?? []) {
+                  counts.set(tag, (counts.get(tag) ?? 0) + 1);
+                }
+              }
+              return {
+                notes: notes.map((n) => ({
+                  id: n.id,
+                  projectId: n.projectId,
+                  title: n.title,
+                  preview: String(n.bodyMarkdown ?? "")
+                    .replace(/data:image\/[^)\s]+/gi, "")
+                    .slice(0, 280),
+                  createdAt: n.createdAt ?? n.updatedAt,
+                  updatedAt: n.updatedAt,
+                  revision: n.revision,
+                  favorite: !!n.favorite,
+                  archivedAt: n.archivedAt ?? null,
+                  deletedAt: n.deletedAt ?? null,
+                  tags: (n.tags as string[] | undefined) ?? [],
+                })),
+                projects: structuredClone(projects),
+                tags: Array.from(counts.entries()).map(([name, count]) => ({
+                  name,
+                  count,
+                })),
+                preferences: structuredClone(preferences),
+              };
+            }
+            case "note": {
+              const found = notes.find((n) => n.id === a.id);
+              if (!found) throw Error("Nota não encontrada");
+              return structuredClone(found);
+            }
+            case "preferences":
+              Object.assign(preferences, a.value);
+              persist();
+              return null;
+            case "project":
+              projects.push({ id: "p", name: a.name });
+              persist();
+              return "p";
+            case "create":
+              notes.push({
+                id: "n",
+                projectId: a.project,
+                title: a.title,
+                bodyMarkdown: a.body,
+                revision: 0,
+                favorite: false,
+                archivedAt: null,
+                deletedAt: null,
+                tags: [],
+                createdAt: date,
+                updatedAt: date,
+              });
+              persist();
+              return "n";
+            case "favorite": {
+              const target = notes.find((n) => n.id === a.id);
+              if (target) target.favorite = !!a.favorite;
+              persist();
+              return null;
+            }
+            case "archive": {
+              const target = notes.find((n) => n.id === a.id);
+              if (target) target.archivedAt = a.archived ? date : null;
+              persist();
+              return null;
+            }
+            case "trashNote": {
+              const target = notes.find((n) => n.id === a.id);
+              if (target) target.deletedAt = date;
+              persist();
+              return null;
+            }
+            case "restoreNote": {
+              const target = notes.find((n) => n.id === a.id);
+              if (target) target.deletedAt = null;
+              persist();
+              return null;
+            }
+            case "emptyTrash": {
+              for (let i = notes.length - 1; i >= 0; i--) {
+                if (notes[i].deletedAt) notes.splice(i, 1);
+              }
+              persist();
+              return null;
+            }
+            case "setTags": {
+              const target = notes.find((n) => n.id === a.id);
+              const next = ((a.tags as string[]) ?? []).filter(Boolean);
+              if (target) target.tags = next;
+              persist();
+              return next;
+            }
+            case "listVersions":
+              return versions
+                .filter((v) => v.noteId === a.id)
+                .map((v) => ({
+                  id: v.id,
+                  noteId: v.noteId,
+                  title: v.title,
+                  preview: String(v.bodyMarkdown ?? "").slice(0, 280),
+                  createdAt: v.createdAt,
+                }));
+            case "getVersion":
+              return structuredClone(versions.find((v) => v.id === a.id));
+            case "restoreVersion": {
+              const target = notes.find((n) => n.id === a.noteId)!;
+              const ver = versions.find((v) => v.id === a.versionId)!;
+              versions.unshift({
+                id: "v-" + versions.length,
+                noteId: target.id,
+                title: target.title,
+                bodyMarkdown: target.bodyMarkdown,
+                createdAt: date,
+              });
+              Object.assign(target, {
+                title: ver.title,
+                bodyMarkdown: ver.bodyMarkdown,
+                updatedAt: date,
+                revision: Number(target.revision) + 1,
+              });
+              persist();
+              return structuredClone(target);
+            }
+            case "renameNote": {
+              const target = notes.find((n) => n.id === a.id);
+              if (!target) throw Error("Nota não encontrada");
+              Object.assign(target, {
+                title: a.title,
+                updatedAt: date,
+                revision: Number(a.revision) + 1,
+              });
+              persist();
+              return date;
+            }
+            case "write":
+              if (!a.draft) {
+                if (notes[0].bodyMarkdown && notes[0].bodyMarkdown !== a.body) {
+                  versions.unshift({
+                    id: "v-" + versions.length,
+                    noteId: notes[0].id,
+                    title: notes[0].title,
+                    bodyMarkdown: notes[0].bodyMarkdown,
+                    createdAt: date,
+                  });
+                }
+                Object.assign(notes[0], {
+                  title: a.title,
+                  bodyMarkdown: a.body,
+                  updatedAt: date,
+                  revision: Number(a.revision) + 1,
+                });
+                persist();
+              }
+              return date;
+            case "search":
+              return notes.map((n) => ({ id: n.id, snippet: n.bodyMarkdown }));
+            default:
+              throw Error("Operação inesperada");
+          }
+        },
+      },
+    });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Criar projeto" }).last().click();
+  await page.getByLabel("Nome do projeto").fill("Projeto Noteca");
+  await page.getByText("Criar", { exact: true }).click();
+  await page.getByText("Nova nota").click();
+  await expect(page.getByLabel("Título da nota")).toBeVisible();
+});
+test("projeto, edição, alternância, busca e temas", async ({ page }, info) => {
+  await page.getByLabel("Título da nota").fill("Planejamento");
+  await page.locator(".tiptap").fill("Objetivos");
+  await page.getByRole("button", { name: "Markdown", exact: true }).click();
+  await expect(page.locator(".cm-content")).toContainText("Objetivos");
+  await page.getByRole("button", { name: "Visual", exact: true }).click();
+  await expect(page.getByText("Salvo localmente")).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await page
+    .getByRole("combobox", { name: "Buscar notas ou conteúdo" })
+    .fill("Objetivos");
+  await page.getByRole("option", { name: /Planejamento/ }).click();
+  for (const theme of ["light", "dark"]) {
+    await page.getByRole("button", { name: "Configurações" }).click();
+    const combo = page.getByRole("combobox", { name: "Tema" });
+    await combo.click();
+    await page
+      .getByRole("option", { name: theme === "light" ? "Claro" : "Escuro" })
+      .click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    await combo.press("Enter");
+    await combo.press("ArrowDown");
+    await combo.press("Escape");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(combo).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    await page.getByRole("button", { name: "Fechar" }).click();
+    for (const [width, height] of [
+      [1440, 900],
+      [1672, 941],
+      [1024, 768],
+      [800, 700],
+      [680, 700],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await expect(page.locator(".tiptap")).toContainText("Objetivos");
+      expect(
+        await page.evaluate(() => document.body.scrollWidth <= innerWidth),
+      ).toBeTruthy();
+      await page.screenshot({
+        path: info.outputPath(theme + "-" + width + ".png"),
+      });
+    }
+  }
+});
+
+test("tabela visual com dimensões personalizadas, edição e salvamento", async ({
+  page,
+}) => {
+  const tableButton = page.getByRole("button", { name: "Tabela", exact: true });
+  const editor = page.locator(".tiptap");
+  await tableButton.click();
+  const dialog = page.getByRole("dialog", { name: "Inserir tabela" });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(editor.locator("table")).toHaveCount(0);
+  await tableButton.click();
+  await dialog.getByLabel("Linhas").fill("4");
+  await dialog.getByLabel("Colunas").fill("3");
+  await dialog.getByRole("button", { name: "Inserir tabela" }).click();
+  await expect(editor.locator("tr")).toHaveCount(4);
+  await expect(editor.locator("th")).toHaveCount(3);
+  await expect(editor.locator("td")).toHaveCount(9);
+  await editor.locator("th").first().click();
+  await page.keyboard.type("Nome ");
+  await expect(page.getByText("Salvo localmente")).toBeVisible();
+  await page.keyboard.type("completo");
+  await page.keyboard.press("Tab");
+  await page.keyboard.insertText("Área | região");
+  await editor.locator("td").first().click();
+  await page.keyboard.insertText("João");
+  await page.keyboard.press("Enter");
+  await page.keyboard.insertText("Silva");
+  await expect(editor.locator("td").first()).toContainText("Silva");
+  await expect(editor.locator("td").first().locator("br")).toHaveCount(1);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByText("Salvo localmente")).toBeVisible();
+  await page.getByRole("button", { name: "Markdown", exact: true }).click();
+  await expect(page.locator(".cm-content")).toContainText("Nome completo");
+  await page.getByRole("button", { name: "Visual", exact: true }).click();
+  await expect(editor.locator("th").nth(1)).toHaveText("Área | região");
+  await expect(editor.locator("td").first().locator("br")).toHaveCount(1);
+  await page.reload();
+  await expect(editor.locator("tr")).toHaveCount(4);
+  await expect(editor.locator("td").first()).toContainText("João");
+});
+
+test("menu compacto, desfazer e refazer tabela", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.getByLabel("Mais ferramentas").click();
+  await page.getByRole("button", { name: "Tabela", exact: true }).click();
+  await page.getByRole("button", { name: "Inserir tabela" }).click();
+  const table = page.locator(".tiptap table");
+  await expect(table).toHaveCount(1);
+  await page.getByRole("button", { name: "Desfazer" }).click();
+  await expect(table).toHaveCount(0);
+  await page.getByRole("button", { name: "Refazer" }).click();
+  await expect(table).toHaveCount(1);
+});
+
+test("colar imagem capturada no editor visual, alternar modo e persistir", async ({
+  page,
+}) => {
+  const editor = page.locator(".tiptap");
+  await editor.click();
+  await editor.evaluate((el) => {
+    const bytes = Uint8Array.from(
+      atob(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+      ),
+      (c) => c.charCodeAt(0),
+    );
+    const file = new File([bytes], "image.png", { type: "image/png" });
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    el.dispatchEvent(
+      new ClipboardEvent("paste", {
+        bubbles: true,
+        cancelable: true,
+        clipboardData: dt,
+      }),
+    );
+  });
+  const img = editor.locator("img[src]");
+  await expect(img).toBeVisible();
+  expect(await img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(1);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByText("Salvo localmente")).toBeVisible();
+  await page.getByRole("button", { name: "Markdown", exact: true }).click();
+  await expect(page.locator(".cm-content")).toContainText(
+    "![Imagem colada](data:image/",
+  );
+  await page.getByRole("button", { name: "Visual", exact: true }).click();
+  await expect(img).toBeVisible();
+  await page.reload();
+  await expect(editor.locator("img[src]")).toBeVisible();
+});
+
+test("detecta idioma em inglês do SO e permite alternar nas configurações", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ locale: "en-US" });
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    const preferences: Record<string, unknown> = JSON.parse(
+      sessionStorage.getItem("preferences") ?? "{}",
+    );
+    Object.assign(window, {
+      __TAURI_INTERNALS__: {
+        invoke: async (
+          _: string,
+          {
+            input,
+          }: { input: { kind?: string; action?: Record<string, unknown> } },
+        ) => {
+          if (input.kind === "clipboardImage") return null;
+          if (input.kind === "checkUpdate") {
+            const mock = sessionStorage.getItem("mockUpdate");
+            if (mock) return JSON.parse(mock);
+            return {
+              available: false,
+              currentVersion: "0.1.0",
+              canAutoInstall: true,
+              releasesUrl: "https://github.com/railton/noteca/releases/latest",
+            };
+          }
+          if (input.kind === "installUpdate") return { installed: true };
+          if (input.kind === "openReleases") return true;
+          const a = input.action!;
+          if (a.op === "load") {
+            return {
+              notes: [],
+              projects: [],
+              preferences: structuredClone(preferences),
+            };
+          }
+          if (a.op === "preferences") {
+            Object.assign(preferences, a.value);
+            sessionStorage.setItem("preferences", JSON.stringify(preferences));
+            return null;
+          }
+          return null;
+        },
+      },
+    });
+  });
+  try {
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("combobox", { name: "Language" }).click();
+    await page.getByRole("option", { name: "Português (Brasil)" }).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
+    await expect(
+      page.getByRole("heading", { name: "Configurações" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Fechar" }).click();
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
+    await expect(page.getByRole("heading", { name: "Projetos" })).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
+test("fase 4: favoritos, tags, histórico, lixeira e ocultar recursos nas configurações", async ({
+  page,
+}) => {
+  await page.locator(".tiptap").fill("Primeira versão");
+  await expect(
+    page.locator("section").getByText("Primeira versão"),
+  ).toBeVisible();
+  await page.locator(".tiptap").fill("Segunda versão");
+  await expect(
+    page.locator("section").getByText("Segunda versão"),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Favoritar" }).click();
+  await page.getByRole("button", { name: "Adicionar tag" }).click();
+  await page.getByRole("textbox", { name: "Adicionar tag" }).fill("estudo");
+  await page.getByRole("textbox", { name: "Adicionar tag" }).press("Enter");
+  await expect(page.getByRole("button", { name: "estudo 1" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Histórico" }).click();
+  await page.getByRole("dialog").getByRole("option").first().click();
+  await page.getByRole("button", { name: "Restaurar esta versão" }).click();
+  await expect(page.locator(".tiptap")).toContainText("Primeira versão");
+
+  await page.getByRole("button", { name: /Ações da nota/ }).click();
+  await page.getByRole("button", { name: "Mover para lixeira" }).click();
+  await page.getByRole("button", { name: /Lixeira/ }).click();
+  await expect(page.getByText(/Esta nota está na lixeira/)).toBeVisible();
+  await page.getByRole("button", { name: "Restaurar nota" }).click();
+
+  await page.getByRole("button", { name: "Configurações" }).click();
+  for (const label of [
+    "Favoritos",
+    "Tags",
+    "Recentes",
+    "Arquivo",
+    "Lixeira",
+    "Histórico de versões",
+  ]) {
+    await page.getByRole("switch", { name: label }).click();
+  }
+  await page.getByRole("button", { name: "Fechar" }).click();
+
+  await expect(page.getByRole("button", { name: /Favoritos/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Recentes/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Arquivo/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Lixeira/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Histórico" })).toHaveCount(0);
+  const addTag = page.getByRole("button", { name: "Adicionar tag" });
+  await expect(addTag).toHaveCount(0);
+});
+
+test("auto-updater: notificação discreta, diálogo de atualização e toggle em Configurações", async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    sessionStorage.setItem(
+      "mockUpdate",
+      JSON.stringify({
+        available: true,
+        currentVersion: "0.1.0",
+        version: "0.2.0",
+        body: "Melhorias de estabilidade",
+        canAutoInstall: true,
+        releasesUrl: "https://github.com/railton/noteca/releases/latest",
+      }),
+    );
+  });
+  await page.reload();
+
+  const updateBtn = page.getByRole("button", { name: "Atualizar v0.2.0" });
+  await expect(updateBtn).toBeVisible();
+  await updateBtn.click();
+
+  await expect(
+    page.getByRole("heading", { name: "Atualização disponível" }),
+  ).toBeVisible();
+  await expect(page.getByText("v0.1.0 → v0.2.0")).toBeVisible();
+  await expect(page.getByText("Melhorias de estabilidade")).toBeVisible();
+  await page.getByRole("button", { name: "Depois" }).click();
+  await expect(updateBtn).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Configurações" }).click();
+  const autoCheck = page.getByRole("switch", {
+    name: "Verificar atualizações automaticamente ao abrir",
+  });
+  await expect(autoCheck).toBeChecked();
+  await autoCheck.click();
+  await expect(autoCheck).not.toBeChecked();
+  await page.getByRole("button", { name: "Fechar" }).click();
+});

@@ -1,0 +1,44 @@
+# Dependências
+node_modules/
+.pnpm-store/
+
+# Builds, empacotamento e artefatos gerados
+dist/
+/build/
+/artifacts/
+src-tauri/target/
+src-tauri/gen/
+*.AppImage
+*.deb
+*.rpm
+*.exe
+*.msi
+
+# Testes, cobertura e relatórios
+coverage/
+test-results/
+playwright-report/
+.vitest/
+
+# Dados locais, logs, chaves privadas e variáveis de ambiente
+keys/
+*.local
+.env
+.env.*
+!.env.example
+*.log
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+tmp/
+*.tmp
+
+# Sistema operacional e editores
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
+*.swp
+*.swo
+*~

@@ -1,0 +1,431 @@
+import type { Language, Prefs } from "../types";
+
+export function detectSystemLanguage(): Language {
+  if (typeof navigator === "undefined") return "pt-BR";
+  const raw = (navigator.languages?.[0] ?? navigator.language ?? "").trim();
+  if (/^pt\b/i.test(raw)) return "pt-BR";
+  return raw ? "en" : "pt-BR";
+}
+
+export function resolveLanguage(pref: Prefs["language"] | undefined): Language {
+  if (pref === "pt-BR" || pref === "en") return pref;
+  return detectSystemLanguage();
+}
+
+const ptBR = {
+  // General
+  close: "Fechar",
+  cancel: "Cancelar",
+  save: "Salvar",
+  create: "Criar",
+  rename: "Renomear",
+  move: "Mover",
+  delete: "Excluir",
+  retry: "Tentar novamente",
+  opening: "Abrindo…",
+  untitled: "Sem título",
+  noContent: "Sem conteúdo",
+  today: "Hoje",
+  // Top bar & panels
+  showProjects: "Mostrar projetos",
+  settings: "Configurações",
+  projects: "Projetos",
+  createProject: "Criar projeto",
+  projectActions: (name: string) => `Ações do projeto ${name}`,
+  projectOptions: "Opções do projeto",
+  notes: "Notas",
+  noteCount: (n: number) => `${n} ${n === 1 ? "nota" : "notas"}`,
+  newNote: "Nova nota",
+  importMarkdown: "Importar Markdown",
+  sortNotes: "Ordenar notas",
+  sortUpdated: "Última edição",
+  sortCreated: "Criação",
+  sortTitle: "Título A–Z",
+  projectEmpty: "Este projeto ainda não tem notas",
+  selectProject: "Selecione um projeto",
+  selectOrCreateNote: "Crie ou selecione uma nota para começar.",
+  noteActions: (title: string) => `Ações da nota ${title}`,
+  projectsWidth: "Largura de projetos",
+  notesWidth: "Largura de notas",
+  // Search
+  searchLabel: "Buscar notas ou conteúdo",
+  searchPlaceholder: "Buscar notas ou conteúdo…",
+  noNotesFound: "Nenhuma nota encontrada",
+  // Actions modal
+  nounNote: "nota",
+  nounProject: "projeto",
+  renameTitle: (noun: string) => `Renomear ${noun}`,
+  moveNoteTitle: "Mover nota",
+  deleteTitle: (noun: string) => `Excluir ${noun}`,
+  moveToAnotherProject: "Mover para outro projeto",
+  exportMarkdown: "Exportar Markdown",
+  deleteConfirm: (name: string, isNote: boolean, count: number) =>
+    `Excluir “${name}”${isNote ? "" : ` e todas as suas notas (${count})`}? Esta ação é permanente.`,
+  destinationProject: "Projeto de destino",
+  noteTitleLabel: "Título",
+  projectNameLabel: "Nome do projeto",
+  duplicateProjectWarning:
+    "Já existe um projeto com esse nome. Deseja continuar?",
+  // Settings
+  theme: "Tema",
+  themeSystem: "Sistema",
+  themeLight: "Claro",
+  themeDark: "Escuro",
+  language: "Idioma",
+  languageSystem: (detected: Language) =>
+    `Sistema (${detected === "pt-BR" ? "Português" : "English"})`,
+  languagePtBR: "Português (Brasil)",
+  languageEn: "English",
+  localStorageTitle: "Armazenamento local",
+  localStorageDesc:
+    "As notas ficam neste computador. A base SQLite e os backups não são criptografados. Guarde uma cópia em outro local.",
+  exportBackup: "Exportar backup JSON",
+  backupSaved: "Backup gravado.",
+  chooseBackup: "Escolher backup para restaurar",
+  restoreSummary: (projects: number, notes: number) =>
+    `O arquivo contém ${projects} projeto(s) e ${notes} nota(s). A restauração substituirá todos os dados locais. Exporte uma cópia antes de continuar.`,
+  replaceAllData: "Substituir todos os dados",
+  // Editor & Toolbar
+  formatting: "Formatação",
+  undo: "Desfazer",
+  redo: "Refazer",
+  textStyle: "Estilo do texto",
+  textNormal: "Texto",
+  bold: "Negrito",
+  italic: "Itálico",
+  strike: "Tachado",
+  bulletList: "Lista",
+  orderedList: "Lista numerada",
+  checklist: "Checklist",
+  link: "Link",
+  quote: "Citação",
+  inlineCode: "Código",
+  codeBlock: "Bloco de código",
+  table: "Tabela",
+  separator: "Separador",
+  moreTools: "Mais ferramentas",
+  addRow: "Adicionar linha",
+  addColumn: "Adicionar coluna",
+  deleteTable: "Remover tabela",
+  editLink: "Editar link",
+  linkAddressLabel: "Endereço HTTP, HTTPS ou mailto",
+  apply: "Aplicar",
+  removeLink: "Remover link",
+  noteTitleAria: "Título da nota",
+  noteContentAria: "Conteúdo da nota",
+  noteMarkdownAria: "Markdown da nota",
+  editedAt: (formatted: string) => `Editado em ${formatted}`,
+  incompatibleFormatting:
+    "Formatação incompatível. Desfaça a última alteração para continuar.",
+  incompatibleVisual:
+    "Conteúdo incompatível com o modo visual. A fonte foi preservada.",
+  visualMode: "Visual",
+  markdownMode: "Markdown",
+  wordCount: (n: number) => `${n} ${n === 1 ? "palavra" : "palavras"}`,
+  pendingChange: "Alteração pendente",
+  saveFailedRetry: "Falha ao salvar — tentar novamente",
+  savedLocally: "Salvo localmente",
+  saving: "Salvando…",
+  restorePanels: "Restaurar painéis",
+  expandEditor: "Expandir editor",
+  fixFormattingBeforeLeaving: "Corrija a formatação antes de sair da nota.",
+  // Table dialog
+  insertTable: "Inserir tabela",
+  rows: "Linhas",
+  columns: "Colunas",
+  tableHint:
+    "A primeira linha é o cabeçalho e entra na contagem. Use de 1 a 100 linhas e de 1 a 20 colunas.",
+  tableInsertError:
+    "Não foi possível inserir a tabela aqui. Escolha um parágrafo fora da tabela.",
+  // Images
+  pastedImageAlt: "Imagem colada",
+  imageReadError: "Não foi possível ler a imagem da área de transferência.",
+  imageUnsupportedFormat:
+    "Formato de imagem não suportado. Use PNG, JPEG, WebP ou GIF.",
+  imageEmpty: "A imagem da área de transferência está vazia.",
+  imageTooLargeRaw: "A imagem excede o limite de 10 MB.",
+  imageInvalidFormat: "Formato de imagem inválido.",
+  imageTooLargeEmbed:
+    "A imagem é muito grande para incorporar na nota. Reduza a resolução e tente novamente.",
+  // Phase 4 — Organization & History
+  featuresTitle: "Recursos opcionais",
+  featuresDesc:
+    "Desative os recursos que não usa para mantê-los ocultos nos menus e na barra lateral. Seus dados não são apagados.",
+  featureFavorites: "Favoritos",
+  featureTags: "Tags",
+  featureRecents: "Recentes",
+  featureArchive: "Arquivo",
+  featureTrash: "Lixeira",
+  featureHistory: "Histórico de versões",
+  favorites: "Favoritos",
+  recents: "Recentes",
+  archive: "Arquivo",
+  trash: "Lixeira",
+  tags: "Tags",
+  addFavorite: "Favoritar",
+  removeFavorite: "Remover dos favoritos",
+  archiveNote: "Arquivar",
+  unarchiveNote: "Desarquivar",
+  moveToTrash: "Mover para lixeira",
+  restoreNote: "Restaurar nota",
+  deletePermanently: "Excluir permanentemente",
+  emptyTrash: "Esvaziar lixeira",
+  emptyTrashConfirm: (count: number) =>
+    `Excluir permanentemente todas as ${count} nota(s) da lixeira? Esta ação não pode ser desfeita.`,
+  trashBanner:
+    "Esta nota está na lixeira. Restaure para continuar editando ou exclua permanentemente.",
+  trashEmpty: "A lixeira está vazia",
+  favoritesEmpty: "Nenhuma nota favorita ainda",
+  recentsEmpty: "Nenhuma nota recente",
+  archiveEmpty: "Nenhuma nota arquivada",
+  tagEmpty: "Nenhuma nota com esta tag",
+  addTagButton: "+ tag",
+  addTagPlaceholder: "tag…",
+  addTagAria: "Adicionar tag",
+  removeTagAria: (tag: string) => `Remover tag ${tag}`,
+  historyTitle: "Histórico de versões",
+  historyButton: "Histórico",
+  historyEmpty:
+    "Ainda não há versões anteriores salvas para esta nota. Novas versões são registradas automaticamente ao editar.",
+  historyRestore: "Restaurar esta versão",
+  historySelectHint: "Selecione uma versão para visualizar o conteúdo.",
+  // Settings sections & updates
+  settingsAppearance: "Aparência e idioma",
+  updatesTitle: "Atualizações",
+  updatesDesc:
+    "Consulta apenas o manifesto assinado no GitHub Releases. Nenhum conteúdo de notas é enviado.",
+  updatesAutoCheck: "Verificar atualizações automaticamente ao abrir",
+  updatesCurrentVersion: (v: string) => `Versão instalada: v${v}`,
+  updatesCheckNow: "Verificar agora",
+  updatesChecking: "Verificando atualizações…",
+  updatesUpToDate: "Você já está na versão mais recente.",
+  updatesAvailable: (v: string) => `Nova versão v${v} disponível`,
+  updatesAvailableShort: (v: string) => `Atualizar v${v}`,
+  updatesDialogTitle: "Atualização disponível",
+  updatesVersionTransition: (from: string, to: string) => `v${from} → v${to}`,
+  updatesNotesTitle: "Novidades da versão",
+  updatesNoNotes:
+    "Consulte a página da release para ver os detalhes desta versão.",
+  updatesDownloadInstall: "Baixar e atualizar",
+  updatesDownloading: (pct: number | null) =>
+    pct !== null ? `Baixando atualização… ${pct}%` : "Baixando atualização…",
+  updatesInstalling: "Instalando atualização e reiniciando…",
+  updatesOpenReleases: "Abrir página de downloads",
+  updatesManualNote:
+    "Neste tipo de instalação (DEB, RPM ou Flatpak), baixe o novo pacote pela página de releases.",
+  updatesLater: "Depois",
+};
+
+export type Messages = typeof ptBR;
+
+const en: Messages = {
+  // General
+  close: "Close",
+  cancel: "Cancel",
+  save: "Save",
+  create: "Create",
+  rename: "Rename",
+  move: "Move",
+  delete: "Delete",
+  retry: "Try again",
+  opening: "Opening…",
+  untitled: "Untitled",
+  noContent: "No content",
+  today: "Today",
+  // Top bar & panels
+  showProjects: "Show projects",
+  settings: "Settings",
+  projects: "Projects",
+  createProject: "Create project",
+  projectActions: (name: string) => `Actions for project ${name}`,
+  projectOptions: "Project options",
+  notes: "Notes",
+  noteCount: (n: number) => `${n} ${n === 1 ? "note" : "notes"}`,
+  newNote: "New note",
+  importMarkdown: "Import Markdown",
+  sortNotes: "Sort notes",
+  sortUpdated: "Last edited",
+  sortCreated: "Created",
+  sortTitle: "Title A–Z",
+  projectEmpty: "This project has no notes yet",
+  selectProject: "Select a project",
+  selectOrCreateNote: "Create or select a note to get started.",
+  noteActions: (title: string) => `Actions for note ${title}`,
+  projectsWidth: "Projects width",
+  notesWidth: "Notes width",
+  // Search
+  searchLabel: "Search notes or content",
+  searchPlaceholder: "Search notes or content…",
+  noNotesFound: "No notes found",
+  // Actions modal
+  nounNote: "note",
+  nounProject: "project",
+  renameTitle: (noun: string) => `Rename ${noun}`,
+  moveNoteTitle: "Move note",
+  deleteTitle: (noun: string) => `Delete ${noun}`,
+  moveToAnotherProject: "Move to another project",
+  exportMarkdown: "Export Markdown",
+  deleteConfirm: (name: string, isNote: boolean, count: number) =>
+    `Delete “${name}”${isNote ? "" : ` and all its notes (${count})`}? This action is permanent.`,
+  destinationProject: "Destination project",
+  noteTitleLabel: "Title",
+  projectNameLabel: "Project name",
+  duplicateProjectWarning:
+    "A project with this name already exists. Do you want to continue?",
+  // Settings
+  theme: "Theme",
+  themeSystem: "System",
+  themeLight: "Light",
+  themeDark: "Dark",
+  language: "Language",
+  languageSystem: (detected: Language) =>
+    `System (${detected === "pt-BR" ? "Português" : "English"})`,
+  languagePtBR: "Português (Brasil)",
+  languageEn: "English",
+  localStorageTitle: "Local storage",
+  localStorageDesc:
+    "Notes stay on this computer. The SQLite database and backups are not encrypted. Keep a copy elsewhere.",
+  exportBackup: "Export JSON backup",
+  backupSaved: "Backup saved.",
+  chooseBackup: "Choose backup to restore",
+  restoreSummary: (projects: number, notes: number) =>
+    `The file contains ${projects} project(s) and ${notes} note(s). Restoring will replace all local data. Export a copy before continuing.`,
+  replaceAllData: "Replace all data",
+  // Editor & Toolbar
+  formatting: "Formatting",
+  undo: "Undo",
+  redo: "Redo",
+  textStyle: "Text style",
+  textNormal: "Text",
+  bold: "Bold",
+  italic: "Italic",
+  strike: "Strikethrough",
+  bulletList: "Bullet list",
+  orderedList: "Numbered list",
+  checklist: "Checklist",
+  link: "Link",
+  quote: "Quote",
+  inlineCode: "Code",
+  codeBlock: "Code block",
+  table: "Table",
+  separator: "Divider",
+  moreTools: "More tools",
+  addRow: "Add row",
+  addColumn: "Add column",
+  deleteTable: "Delete table",
+  editLink: "Edit link",
+  linkAddressLabel: "HTTP, HTTPS, or mailto address",
+  apply: "Apply",
+  removeLink: "Remove link",
+  noteTitleAria: "Note title",
+  noteContentAria: "Note content",
+  noteMarkdownAria: "Note Markdown",
+  editedAt: (formatted: string) => `Edited on ${formatted}`,
+  incompatibleFormatting:
+    "Incompatible formatting. Undo the last change to continue.",
+  incompatibleVisual:
+    "Content incompatible with visual mode. Source was preserved.",
+  visualMode: "Visual",
+  markdownMode: "Markdown",
+  wordCount: (n: number) => `${n} ${n === 1 ? "word" : "words"}`,
+  pendingChange: "Pending change",
+  saveFailedRetry: "Failed to save — try again",
+  savedLocally: "Saved locally",
+  saving: "Saving…",
+  restorePanels: "Restore panels",
+  expandEditor: "Expand editor",
+  fixFormattingBeforeLeaving: "Fix the formatting before leaving the note.",
+  // Table dialog
+  insertTable: "Insert table",
+  rows: "Rows",
+  columns: "Columns",
+  tableHint:
+    "The first row is the header and counts toward the total. Use 1 to 100 rows and 1 to 20 columns.",
+  tableInsertError:
+    "Could not insert a table here. Choose a paragraph outside a table.",
+  // Images
+  pastedImageAlt: "Pasted image",
+  imageReadError: "Could not read the image from the clipboard.",
+  imageUnsupportedFormat:
+    "Unsupported image format. Use PNG, JPEG, WebP, or GIF.",
+  imageEmpty: "The clipboard image is empty.",
+  imageTooLargeRaw: "The image exceeds the 10 MB limit.",
+  imageInvalidFormat: "Invalid image format.",
+  imageTooLargeEmbed:
+    "The image is too large to embed in the note. Reduce its resolution and try again.",
+  // Phase 4 — Organization & History
+  featuresTitle: "Optional features",
+  featuresDesc:
+    "Turn off features you don't use to hide them from menus and the sidebar. Your data is never deleted.",
+  featureFavorites: "Favorites",
+  featureTags: "Tags",
+  featureRecents: "Recents",
+  featureArchive: "Archive",
+  featureTrash: "Trash",
+  featureHistory: "Version history",
+  favorites: "Favorites",
+  recents: "Recents",
+  archive: "Archive",
+  trash: "Trash",
+  tags: "Tags",
+  addFavorite: "Add to favorites",
+  removeFavorite: "Remove from favorites",
+  archiveNote: "Archive",
+  unarchiveNote: "Unarchive",
+  moveToTrash: "Move to trash",
+  restoreNote: "Restore note",
+  deletePermanently: "Delete permanently",
+  emptyTrash: "Empty trash",
+  emptyTrashConfirm: (count: number) =>
+    `Permanently delete all ${count} note(s) in the trash? This action cannot be undone.`,
+  trashBanner:
+    "This note is in the trash. Restore it to keep editing or delete it permanently.",
+  trashEmpty: "Trash is empty",
+  favoritesEmpty: "No favorite notes yet",
+  recentsEmpty: "No recent notes",
+  archiveEmpty: "No archived notes",
+  tagEmpty: "No notes with this tag",
+  addTagButton: "+ tag",
+  addTagPlaceholder: "tag…",
+  addTagAria: "Add tag",
+  removeTagAria: (tag: string) => `Remove tag ${tag}`,
+  historyTitle: "Version history",
+  historyButton: "History",
+  historyEmpty:
+    "No previous versions saved for this note yet. Versions are recorded automatically as you edit.",
+  historyRestore: "Restore this version",
+  historySelectHint: "Select a version to preview its content.",
+  // Settings sections & updates
+  settingsAppearance: "Appearance and language",
+  updatesTitle: "Updates",
+  updatesDesc:
+    "Checks only the signed manifest on GitHub Releases. No note content is ever sent.",
+  updatesAutoCheck: "Automatically check for updates on startup",
+  updatesCurrentVersion: (v: string) => `Installed version: v${v}`,
+  updatesCheckNow: "Check now",
+  updatesChecking: "Checking for updates…",
+  updatesUpToDate: "You are already on the latest version.",
+  updatesAvailable: (v: string) => `New version v${v} available`,
+  updatesAvailableShort: (v: string) => `Update v${v}`,
+  updatesDialogTitle: "Update available",
+  updatesVersionTransition: (from: string, to: string) => `v${from} → v${to}`,
+  updatesNotesTitle: "Release notes",
+  updatesNoNotes: "Check the release page for details about this version.",
+  updatesDownloadInstall: "Download and update",
+  updatesDownloading: (pct: number | null) =>
+    pct !== null ? `Downloading update… ${pct}%` : "Downloading update…",
+  updatesInstalling: "Installing update and restarting…",
+  updatesOpenReleases: "Open downloads page",
+  updatesManualNote:
+    "For this package type (DEB, RPM, or Flatpak), download the new package from the releases page.",
+  updatesLater: "Later",
+};
+
+export const dictionaries: Record<Language, Messages> = {
+  "pt-BR": ptBR,
+  en,
+};
+
+export function getMessages(pref: Prefs["language"] | undefined): Messages {
+  return dictionaries[resolveLanguage(pref)];
+}

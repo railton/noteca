@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Gera o manifesto latest.json do tauri-plugin-updater para GitHub Releases."""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import glob
+import json
+import os
+import sys
+
+
+def find_single(directory: str, pattern: str) -> str | None:
+    matches = sorted(glob.glob(os.path.join(directory, pattern)))
+    if not matches:
+        return None
+    return matches[0]
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--version", required=True)
+    parser.add_argument("--tag", required=True)
+    parser.add_argument("--repo", default="railton/noteca")
+    parser.add_argument("--dir", required=True)
+    parser.add_argument("--out", required=True)
+    parser.add_argument("--notes", default="")
+    args = parser.parse_args()
+
+    base_url = f"https://github.com/{args.repo}/releases/download/{args.tag}"
+    platforms: dict[str, dict[str, str]] = {}
+
+    linux_bin = find_single(args.dir, "Noteca-*-x86_64.AppImage")
+    if linux_bin and os.path.isfile(linux_bin + ".sig"):
+        sig = open(linux_bin + ".sig", encoding="utf-8").read().strip()
+        platforms["linux-x86_64"] = {
+            "signature": sig,
+            "url": f"{base_url}/{os.path.basename(linux_bin)}",
+        }
+
+    win_bin = find_single(args.dir, "Noteca-*-x64-setup.exe")
+    if not win_bin:
+        win_bin = find_single(args.dir, "Noteca_*_x64-setup.exe")
+    if win_bin and os.path.isfile(win_bin + ".sig"):
+        sig = open(win_bin + ".sig", encoding="utf-8").read().strip()
+        platforms["windows-x86_64"] = {
+            "signature": sig,
+            "url": f"{base_url}/{os.path.basename(win_bin)}",
+        }
+
+    if not platforms:
+        print(
+            "Nenhum pacote assinado (.sig) encontrado para gerar latest.json",
+            file=sys.stderr,
+        )
+        return 1
+
+    manifest = {
+        "version": args.version.lstrip("v"),
+        "notes": args.notes or f"Noteca {args.tag}",
+        "pub_date": dt.datetime.now(dt.timezone.utc)
+        .replace(microsecond=0)
+        .isoformat()
+        .replace("+00:00", "Z"),
+        "platforms": platforms,
+    }
+    with open(args.out, "w", encoding="utf-8") as fp:
+        json.dump(manifest, fp, ensure_ascii=False, indent=2)
+        fp.write("\n")
+    print(f"latest.json gerado em {args.out} ({', '.join(sorted(platforms))})")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

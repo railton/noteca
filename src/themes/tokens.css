@@ -1,0 +1,63 @@
+/* Noteca design tokens — apply data-theme on root. */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --nt-background: #f7f7fa;
+  --nt-sidebar: #f2f2f6;
+  --nt-panel: #ffffff;
+  --nt-surface: #f6f6f9;
+  --nt-border: #dddde5;
+  --nt-text: #20212a;
+  --nt-muted: #626473;
+  --nt-accent: #6944c5;
+  --nt-accent-text: #ffffff;
+  --nt-accent-hover: #5635ac;
+  --nt-selected: #ede7fa;
+  --nt-selected-text: #4d2c96;
+  --nt-focus: #6944c5;
+  --nt-success: #16734d;
+  --nt-danger: #b42332;
+  --nt-code-background: #f1f1f5;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --nt-background: #18191f;
+  --nt-sidebar: #1d1e25;
+  --nt-panel: #202127;
+  --nt-surface: #262730;
+  --nt-border: #383943;
+  --nt-text: #e9e9ef;
+  --nt-muted: #a6a7b3;
+  --nt-accent: #8054d8;
+  --nt-accent-text: #ffffff;
+  --nt-accent-hover: #7044c8;
+  --nt-selected: #302643;
+  --nt-selected-text: #ddd0ff;
+  --nt-focus: #ad91f3;
+  --nt-success: #57c99a;
+  --nt-danger: #f28b94;
+  --nt-code-background: #18191f;
+}
+
+:root {
+  --nt-space-4: 4px;
+  --nt-space-8: 8px;
+  --nt-space-12: 12px;
+  --nt-space-16: 16px;
+  --nt-space-24: 24px;
+  --nt-space-32: 32px;
+  --nt-space-40: 40px;
+  --nt-radius-control: 6px;
+  --nt-radius-panel: 8px;
+  --nt-font-ui: Inter, system-ui, sans-serif;
+  --nt-font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --nt-font-body: 15px;
+  --nt-font-small: 13px;
+  --nt-font-heading: 28px;
+  --nt-font-line-height: 1.6;
+  --nt-header: 56px;
+  --nt-projects: 240px;
+  --nt-notes: 340px;
+  --nt-editor-max-content: 800px;
+}

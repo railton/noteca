@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>app.noteca.desktop</id>
+  <name>Noteca</name>
+  <summary>Notas em Markdown organizadas por projeto, 100% offline</summary>
+  <summary xml:lang="en">Offline-first Markdown notes organized by project</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <launchable type="desktop-id">app.noteca.desktop.desktop</launchable>
+  <content_rating type="oars-1.1" />
+  <description>
+    <p>
+      Noteca é um aplicativo desktop pessoal de anotações em Markdown organizadas por projeto,
+      com foco em velocidade de captura, funcionamento offline sem conta e persistência local em SQLite.
+    </p>
+    <ul>
+      <li>Editor duplo Visual (Tiptap) e Markdown puro (CodeMirror) com tabelas e imagens coladas</li>
+      <li>Busca global instantânea com SQLite FTS5 e tolerância a acentos</li>
+      <li>Temas claro, escuro e sistema</li>
+      <li>Importação/exportação Markdown e backup completo em JSON com restauração atômica</li>
+    </ul>
+  </description>
+  <categories>
+    <category>Office</category>
+    <category>Utility</category>
+    <category>TextEditor</category>
+  </categories>
+  <releases>
+    <release version="0.1.0" date="2026-12-15">
+      <description>
+        <p>Primeira versão MVP desktop offline com projetos, notas, editor visual/Markdown, busca FTS5 e backup JSON.</p>
+      </description>
+    </release>
+  </releases>
+</component>

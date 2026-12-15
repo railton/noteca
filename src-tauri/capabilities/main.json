@@ -1,0 +1,11 @@
+{
+  "identifier": "main",
+  "description": "IPC local da janela principal",
+  "windows": ["main"],
+  "permissions": [
+    "allow-request",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-destroy"
+  ]
+}

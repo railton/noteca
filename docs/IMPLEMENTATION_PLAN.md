@@ -1,0 +1,86 @@
+# Implementação 0.1.0
+
+Executar em ordem e registrar evidências de validação separadamente.
+1. Preparar ferramentas, registrar decisões e divergências do Starter Kit.
+2. Inicializar Tauri 2, React, TypeScript e Vite.
+3. Configurar arquitetura, lint, formatação e testes.
+4. Integrar marca, tokens e temas.
+5. Montar três painéis adaptativos com divisórias acessíveis.
+6. Criar migrations, integridade, FTS5 e IPC.
+7. Projetos com contagens e exclusão confirmada.
+8. Notas, ordenação e movimentação.
+9. Validar round-trip antes de permitir edição visual.
+10. Autosave em 600 ms, recuperação e bloqueio em falhas.
+11. Busca global com trechos e prefixos.
+12. Markdown e backup JSON v1 com restauração atômica.
+13. Preferências, atalhos e foco.
+14. Testes unitários, componentes, interface e banco real.
+15. Comparar temas em 1440×900, 1672×941, 1024×768, 800×700 e 680×700.
+16. Builds e instaladores nos respectivos sistemas, documentação final.
+
+## Registro
+01. Documentação preparada. Ambiente Linux com Node 22.18.0, sem pnpm, Cargo, Rust e headers GTK. DNS externo indisponível.
+02–03. Manifests e configurações criados. Ícones convertidos do PNG original. Corepack falhou ao acessar o registro.
+06–08, 11–12. Backend e comandos locais criados. Verificação direta de SQLite em tests/sqlite.py. Testes Rust pendentes.
+04–05, 07–10, 13. Interface e editores conectados ao IPC. Formatação do frontend executada. Revisão interativa pendente.
+
+14. Testes adicionados em Vitest, Testing Library, Playwright, Cargo e Python. A verificação direta com SQLite 3.46.1 passou para índices FTS5, remoção de acentos, cascata, rollback, integridade e recuperação com revisão. O ensaio isolado da fila com persistência e estado simulados passou para debounce, rascunho, atualização concorrente e nova tentativa. Os testes completos das bibliotecas continuam pendentes.
+
+15. Estrutura conferida contra os dois mockups. Teste Playwright configurado para gerar dez capturas. Ainda sem renderização ou revisão visual da aplicação.
+
+16. Workflow e instruções criados. Prettier 3.8.1 passou. Sintaxe dos 18 arquivos TS/TSX verificada via transpileModule e dos três arquivos Rust via Tree-sitter. Leitura de TOML, JSON e YAML, versões e ícones conferidos. As verificações de sintaxe não substituem compilação e tipagem.
+
+## Pendências de validação
+O Corepack tentou baixar pnpm 10.28.0 e recebeu EAI_AGAIN em registry.npmjs.org. Cargo e rustc ausentes. O tsc disponível em cache parou em TS2688 pela falta de node e vite/client. Faltam os dois lockfiles, ESLint, typecheck completo, Vitest, Playwright, rustfmt, Clippy, Cargo Test, builds, testes nativos offline e validação dos instaladores. O diretório .git disponível não é um repositório válido. Nenhum workflow remoto foi executado.
+
+## Decisões em relação ao kit
+A stack desktop substitui a sugestão web. Foram incluídos importação de Markdown individual, H1 a H6, contagem, modo expandido e redimensionamento por teclado. Preservamos a marca original e adotamos as superfícies sólidas do guia, sem indicadores de nuvem, conta, favoritos ou credenciais. A primeira versão carrega um snapshot das notas em memória. Revisar custo de memória e latência com acervos grandes. O plugin de instância única evita que uma segunda janela recupere rascunhos em uso. A fila de escrita é serial, pois há apenas uma nota ativa.
+
+## Revisão da etapa 16
+Build Linux x86_64 e verificações isolados com Docker Buildx Bake. CI Linux usa os mesmos alvos. Windows permanece nativo. Configuração dos alvos validada com --print. A execução local dos dois alvos foi bloqueada pelo acesso negado ao socket do Docker neste ambiente.
+
+## Builds por plataforma e AppImage de teste
+Criados base comum e alvos Linux, Windows Cross, verificações e AppImage isolado. Scripts, saídas versionadas, caches e manifestos SHA-256 implementados. A CI mantém as releases Windows nativas. Testes de configuração e coleta com fixtures passaram, inclusive a rejeição de uma cópia adulterada. As tentativas locais de compilar o grupo all e o AppImage foram bloqueadas pelo daemon inacessível no sandbox. Não houve geração ou execução de binário local.
+
+## Saída dos instaladores
+Os builds locais e a CI foram direcionados para build/linux/ e build/windows/. O AppImage é verificado no próprio diretório Linux. A pasta tests/ permanece exclusiva para testes automatizados. A resolução dos cinco planos Bake e a coleta isolada passaram. As tentativas conjunta e individuais de gerar os pacotes falharam antes da compilação por acesso negado ao socket Docker.
+
+## Empacotamento NSIS
+O log da compilação cruzada confirmou a geração de noteca.exe. O makensis parou ao incluir Win/RestartManager.nsh. O Dockerfile Windows passou a copiar esse cabeçalho do nsis-common de Debian 13 e compilar um instalador mínimo antes do build da aplicação. Planos Bake e testes do coletor passaram. Nova execução de makensis pendente por falta de acesso ao socket do Docker.
+
+## Isolamento das falhas de build
+O script conjunto executa dois comandos Bake independentes. O Linux termina e exporta antes de iniciar o Windows. O resumo preserva o erro de qualquer uma das plataformas. Os testes simulam sucesso e falha de cada combinação, ordem de execução e passagem de argumentos.
+
+## Otimização do tamanho dos pacotes
+Aplicado `[profile.release]` (`strip = true`, `lto = true`, `codegen-units = 1`, `opt-level = "s"`, `panic = "abort"`) em `src-tauri/Cargo.toml`, alterado `bundle.windows.webviewInstallMode` para `embedBootstrapper` em `src-tauri/tauri.conf.json` e criado `scripts/pack-thin-appimage.sh` integrado ao Dockerfile Linux com `AppImage/type2-runtime` fixado (`20251108`, SHA-256 verificado) e checagem de dependências via `ldd` no `AppRun` (com aviso gráfico/terminal em pt-BR e comando de instalação por distro). Tamanhos medidos após rebuild em container: `Noteca-0.1.0-x86_64.AppImage` caiu de 97 MiB para 3,43 MiB, `Noteca-0.1.0-amd64.deb` de 5,7 MiB para 2,96 MiB e `Noteca-0.1.0-x64-setup.exe` de 289 MiB para 3,97 MiB. Validados `SHA256SUMS`, `tests/build-scripts.sh`, execução do AppImage fino em container sem WebKitGTK (aviso pt-BR + código 1) e inicialização real isolada no host Ubuntu com WebKitGTK. A instalação do EXE em Windows real continua pendente de validação no sistema de destino.
+
+## Editor visual e tabelas
+O seletor pede dimensões antes da inserção, de 1 a 100 linhas incluindo o cabeçalho e de 1 a 20 colunas. Enter cria uma quebra dentro da célula, Tab navega. Células admitem conteúdo inline. A gravação mantém espaços de borda e quebras com entidades numéricas Markdown. Corrigidas divergências em listas, itens vazios e endereços literais.
+
+Foram executados testes em Node com as bibliotecas Tiptap e Remark do DEB local, adaptando as asserções e dispensando a montagem do DOM. O agente de testes validou a regressão de digitação, o histórico e listas. As suítes Vitest, Testing Library e Playwright completas dependem de ambiente com pacotes instalados ou Docker acessível. A medição inicial do tamanho dos instaladores foi registrada em DISTRIBUTION.md. A otimização e validação dos pacotes permanecem pendentes.
+
+## Organização do repositório
+Os arquivos originais vindos do starter kit (`SPEC.md`, `DESIGN.md`, `brand/`, `mockups/` e `tokens/`) foram centralizados em `starter-kit/`. Os ativos efetivamente usados em runtime foram movidos para `src/assets/brand/` e `src/themes/tokens.css`, removendo a pasta raiz `assets/` e a pasta vazia `src/services/`. Atualizados `.dockerignore`, `.gitignore`, `AGENTS.md` e `README.md` (com descrição completa do projeto, estrutura e roadmap). Configurados `installerIcon` e `uninstallerIcon` no NSIS e validados os 7 tamanhos do ícone no `.rsrc` de `Noteca-0.1.0-x64-setup.exe`.
+
+## Colagem de imagens no editor visual
+Adicionado suporte a colar (`Ctrl+V`) e arrastar imagens capturadas (PNG, JPEG, WebP e GIF) no editor visual, mantendo Markdown como formato canônico (`![alt](data:image/...)`) compatível com a CSP (`img-src 'self' data:`), round-trip Visual ↔ Markdown, exportação `.md` e backup JSON. Imagens grandes são otimizadas automaticamente no cliente via canvas (limite de 10 MB de entrada e lado máximo de 1920 px); formatos inseguros como SVG e URLs externas são bloqueados no modo visual. No Linux/Wayland, adicionado comando IPC `clipboardImage` lendo diretamente do `gtk::Clipboard` na thread principal do GTK3 como fallback quando o WebKitGTK entrega `clipboardData` vazio ou ignora `Ctrl+V`. Coberto por testes em `tests/markdown.test.ts`, `tests/visual-images.test.tsx`, `src-tauri/src/main.rs` e `tests/e2e/desktop.spec.ts`.
+
+## Fase 1.5 — Performance e distribuição Linux
+- Carregamento sob demanda de notas: `Action::Load` passou a retornar `NoteSummary` (com `preview` curta sem `data:image/...`), adicionados `Action::Note` e `Action::RenameNote` em `src-tauri/src/database.rs` e `openNote` em `src/stores/workspace.ts`.
+- Empacotamento `.rpm` (~2,98 MiB) integrado ao `docker/linux-build/Dockerfile`, `docker/collect.sh`, `src-tauri/tauri.conf.json`, `.github/workflows/desktop.yml` e `tests/build-scripts.sh`.
+- Adicionados manifesto e metadados Flatpak em `flatpak/` (`app.noteca.desktop.yml`, `.desktop`, `.metainfo.xml`, `README.md`) usando `org.gnome.Platform` 47 sem permissão de rede.
+- Versionados `pnpm-lock.yaml` e `src-tauri/Cargo.lock` na raiz para builds reproduzíveis com `--frozen-lockfile` e `--locked`.
+- Internacionalização (`pt-BR` e `en`) implementada em `src/i18n/` com detecção automática pelo idioma do sistema operacional (`navigator.languages`/`navigator.language`), seletor de idioma em Configurações (`LanguageSelect`), sincronização de `<html lang>`, persistência validada em `preferences.language` no SQLite e testes unitários/E2E.
+
+## Fase 4 — Organização avançada com recursos opcionais
+- Adicionada migration `src-tauri/migrations/002.sql` (`user_version = 2`) com colunas `pinned`, `archived_at` e `deleted_at` em `notes` e tabelas `tags`, `note_tags` e `note_versions` (até 30 snapshots por nota).
+- Implementadas ações IPC `favorite`, `archive`, `trashNote`, `restoreNote`, `emptyTrash`, `setTags`, `listVersions`, `getVersion` e `restoreVersion`, além de backup JSON v2 mantendo compatibilidade de restauração com v1.
+- Adicionados toggles individuais em Configurações (`prefs.features`: `favorites`, `tags`, `recents`, `archive`, `trash`, `history`) que ocultam imediatamente os respectivos itens da barra lateral, menus de ações e editor sem apagar dados, retornando à visão do projeto ativo caso a visão atual seja desabilitada.
+- Cobertura de testes adicionada em `tests/sqlite.py`, `src-tauri/src/database.rs`, `tests/phase4.test.tsx` e `tests/e2e/desktop.spec.ts`.
+
+## Auto-updater e reorganização de Configurações
+- Configurado `tauri-plugin-updater` apontando para `https://github.com/railton/noteca/releases/latest/download/latest.json` com chave pública minisign em `src-tauri/tauri.conf.json` e par de chaves gerado localmente em `keys/` (ignorado em `.gitignore` e `.dockerignore`).
+- Adicionado módulo `src-tauri/src/updater.rs` com comandos IPC `checkUpdate`, `installUpdate` (com eventos `noteca://update-progress` e `app.restart()` em Windows/AppImage) e `openReleases` (URL fixa da página de releases para DEB/RPM/Flatpak).
+- Adicionado `src/stores/updater.ts`, `src/features/updates/UpdateDialog.tsx`, botão discreto de atualização na barra superior (`App.tsx`) e preferência `checkUpdates` (padrão `true`) validada em SQLite.
+- Reorganizada e ampliada a janela de Configurações (`Dialog` `size="wide"`, 720px) em 4 seções claras (Aparência e idioma em 2 colunas, Recursos opcionais em grade de 3 colunas, Atualizações com versão instalada/toggle/checagem manual e Armazenamento local).
+- Atualizado `.github/workflows/desktop.yml` e criado `scripts/generate-latest-json.py` para assinar o AppImage fino e o NSIS e publicar `latest.json` nas releases com `TAURI_SIGNING_PRIVATE_KEY`. Coberto por `src-tauri/src/updater.rs`, `tests/updater.test.tsx`, `tests/e2e/desktop.spec.ts` e `tests/build-scripts.sh`.

@@ -1,0 +1,241 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod database;
+mod updater;
+use database::{Backup, Error, Result};
+use rusqlite::Connection;
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::{io::Write, path::PathBuf, sync::Mutex};
+use tauri::{AppHandle, Manager, State};
+use tauri_plugin_dialog::{DialogExt, FilePath};
+
+struct Storage {
+    db: Connection,
+    pending: Option<Backup>,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+enum Request {
+    Db { action: database::Action },
+    Import,
+    Export { name: String, text: String },
+    Backup,
+    Preview,
+    Restore,
+    Cancel,
+    ClipboardImage,
+    CheckUpdate,
+    InstallUpdate,
+    OpenReleases,
+}
+
+#[cfg(any(target_os = "linux", test))]
+const MAX_CLIPBOARD_IMAGE_BYTES: usize = 10 * 1024 * 1024;
+
+#[cfg(any(target_os = "linux", test))]
+fn encode_base64(input: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
+    for chunk in input.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+        let n = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((n >> 18) & 63) as usize] as char);
+        out.push(TABLE[((n >> 12) & 63) as usize] as char);
+        out.push(if chunk.len() > 1 { TABLE[((n >> 6) & 63) as usize] as char } else { '=' });
+        out.push(if chunk.len() > 2 { TABLE[(n & 63) as usize] as char } else { '=' });
+    }
+    out
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn image_data_url(mime: &str, bytes: &[u8]) -> Result<Option<String>> {
+    if bytes.is_empty() {
+        return Ok(None);
+    }
+    if bytes.len() > MAX_CLIPBOARD_IMAGE_BYTES {
+        return Err(Error::Invalid);
+    }
+    Ok(Some(format!("data:{mime};base64,{}", encode_base64(bytes))))
+}
+
+#[cfg(target_os = "linux")]
+type ClipboardResult = Result<Option<String>>;
+
+#[cfg(target_os = "linux")]
+type ClipboardSlot = std::sync::Arc<Mutex<Option<std::sync::mpsc::Sender<ClipboardResult>>>>;
+
+#[cfg(target_os = "linux")]
+fn finish_clipboard(slot: &ClipboardSlot, value: ClipboardResult) {
+    if let Ok(mut guard) = slot.lock() {
+        if let Some(sender) = guard.take() {
+            let _ = sender.send(value);
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn read_clipboard_image(app: &AppHandle) -> Result<Option<String>> {
+    use std::sync::{mpsc, Arc};
+    use std::time::Duration;
+
+    let (tx, rx) = mpsc::channel::<Result<Option<String>>>();
+    let slot = Arc::new(Mutex::new(Some(tx)));
+    let main_slot = Arc::clone(&slot);
+
+    if app
+        .run_on_main_thread(move || {
+            let clipboard = gtk::Clipboard::get(&gdk::SELECTION_CLIPBOARD);
+            let png_atom = gdk::Atom::intern("image/png");
+            clipboard.request_contents(&png_atom, move |cb, sel| {
+                let bytes = sel.data();
+                if !bytes.is_empty() {
+                    finish_clipboard(&main_slot, image_data_url("image/png", &bytes));
+                    return;
+                }
+                let img_slot = Arc::clone(&main_slot);
+                cb.request_image(move |_, pixbuf| {
+                    let res = match pixbuf {
+                        Some(pb) => match pb.save_to_bufferv("png", &[]) {
+                            Ok(png) => image_data_url("image/png", &png),
+                            Err(_) => Ok(None),
+                        },
+                        None => Ok(None),
+                    };
+                    finish_clipboard(&img_slot, res);
+                });
+            });
+        })
+        .is_err()
+    {
+        return Ok(None);
+    }
+
+    match rx.recv_timeout(Duration::from_secs(5)) {
+        Ok(res) => res,
+        Err(_) => Ok(None),
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn read_clipboard_image(_app: &AppHandle) -> Result<Option<String>> {
+    Ok(None)
+}
+
+fn selected(path: FilePath, extension: &str) -> Result<PathBuf> {
+    let path = path.into_path().map_err(|_| Error::Invalid)?;
+    if path.extension().and_then(|s| s.to_str()).is_some_and(|s| s.eq_ignore_ascii_case(extension)) {
+        Ok(path)
+    } else {
+        Err(Error::Invalid)
+    }
+}
+
+fn save(app: &AppHandle, name: &str, extension: &str, data: &[u8]) -> Result<Value> {
+    let safe: String = name.chars().filter(|c| c.is_alphanumeric() || " -_".contains(*c)).take(56).collect();
+    let file = app.dialog().file().add_filter(extension, &[extension])
+        .set_file_name(format!("{}.{}", safe.trim(), extension)).blocking_save_file();
+    let Some(file) = file else { return Ok(json!(false)); };
+    let path = selected(file,extension)?;
+    let mut tmp = tempfile::NamedTempFile::new_in(path.parent().ok_or(Error::Invalid)?)?;
+    tmp.write_all(data)?;
+    tmp.as_file().sync_all()?;
+    tmp.persist(path).map_err(|e| Error::File(e.error))?;
+    Ok(json!(true))
+}
+
+fn dispatch(app: AppHandle, storage: &Mutex<Storage>, input: Request) -> Result<Value> {
+    let lock = || storage.lock().map_err(|_| Error::Invalid);
+    match input {
+        Request::Db { action } => database::execute(&mut lock()?.db,action),
+        Request::Import => {
+            let Some(file) = app.dialog().file().add_filter("Markdown", &["md"]).blocking_pick_file() else { return Ok(Value::Null); };
+            let path = selected(file,"md")?;
+            let text = std::fs::read_to_string(&path)?;
+            if text.contains('\0') { return Err(Error::Invalid); }
+            Ok(json!({"name":path.file_stem().and_then(|s| s.to_str()).unwrap_or("Sem título"),"text":text.trim_start_matches('\u{feff}')}))
+        }
+        Request::Export { name,text } => save(&app,&name,"md",text.as_bytes()),
+        Request::Backup => {
+            let data = serde_json::to_vec_pretty(&database::snapshot(&lock()?.db)?)?;
+            save(&app,"Noteca-backup","json",&data)
+        }
+        Request::Preview => {
+            lock()?.pending = None;
+            let Some(file) = app.dialog().file().add_filter("Backup", &["json"]).blocking_pick_file() else { return Ok(Value::Null); };
+            let backup: Backup = serde_json::from_slice(&std::fs::read(selected(file,"json")?)?)?;
+            backup.validate()?;
+            let summary = json!({"projects":backup.projects.len(),"notes":backup.notes.len()});
+            lock()?.pending = Some(backup);
+            Ok(summary)
+        }
+        Request::Restore => {
+            let mut state = lock()?;
+            let backup = state.pending.take().ok_or(Error::Invalid)?;
+            database::restore(&mut state.db, backup)?;
+            Ok(Value::Null)
+        }
+        Request::Cancel => { lock()?.pending = None; Ok(Value::Null) }
+        Request::ClipboardImage => Ok(json!(read_clipboard_image(&app)?)),
+        Request::CheckUpdate | Request::InstallUpdate | Request::OpenReleases => Err(Error::Invalid),
+    }
+}
+
+#[tauri::command]
+async fn request(app: AppHandle, input: Request) -> std::result::Result<Value, String> {
+    match input {
+        Request::CheckUpdate => return updater::check(&app).await,
+        Request::InstallUpdate => return updater::install(&app).await,
+        Request::OpenReleases => return updater::open_releases(),
+        _ => {}
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let storage: State<'_, Mutex<Storage>> = app.state();
+        dispatch(app.clone(), &storage, input).map_err(|e| e.to_string())
+    }).await.map_err(|_| "Falha na operação local.".to_owned())?
+}
+
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+        }))
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .setup(|app| {
+            let path = app.path().app_local_data_dir()?;
+            std::fs::create_dir_all(&path)?;
+            let mut db = Connection::open(path.join("noteca.sqlite3"))?;
+            database::init(&mut db)?;
+            app.manage(Mutex::new(Storage { db, pending: None }));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![request])
+        .run(tauri::generate_context!())
+        .expect("Falha ao iniciar a Noteca");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn encodes_clipboard_image_data_url() -> Result<()> {
+        assert_eq!(encode_base64(b"hi"), "aGk=");
+        assert_eq!(encode_base64(b"abc"), "YWJj");
+        assert_eq!(image_data_url("image/png", b"")?, None);
+        assert_eq!(
+            image_data_url("image/png", b"abc")?,
+            Some("data:image/png;base64,YWJj".to_owned())
+        );
+        let huge = vec![0u8; MAX_CLIPBOARD_IMAGE_BYTES + 1];
+        assert!(image_data_url("image/png", &huge).is_err());
+        Ok(())
+    }
+}
