@@ -33,13 +33,14 @@ jobs:
           name: locks-Linux
           path: build/linux/locks/
       - name: Assinar AppImage para auto-updater (quando chave configurada)
-        if: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          image=(build/linux/Noteca-*-x86_64.AppImage)
-          npx --yes @tauri-apps/cli@2 signer sign "${image[0]}"
+          if [ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
+            image=(build/linux/Noteca-*-x86_64.AppImage)
+            npx --yes @tauri-apps/cli@2 signer sign "${image[0]}"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: instaladores-Linux
