@@ -1,4 +1,6 @@
 import { Extension, Node, mergeAttributes } from "@tiptap/core";
+import { Plugin, TextSelection } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import StarterKit from "@tiptap/starter-kit";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { TableKit, TableCell, TableHeader } from "@tiptap/extension-table";
@@ -15,6 +17,28 @@ const cellKeys = Extension.create({
   },
 });
 
+// Keep the match visible while the search input has keyboard focus.
+const selectionMarker = Extension.create({
+  name: "selectionMarker",
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        props: {
+          decorations({ doc, selection }) {
+            if (!(selection instanceof TextSelection) || selection.empty)
+              return null;
+            return DecorationSet.create(doc, [
+              Decoration.inline(selection.from, selection.to, {
+                "data-note-selection": "true",
+              }),
+            ]);
+          },
+        },
+      }),
+    ];
+  },
+});
+
 const pastedImage = Node.create({
   name: "image",
   inline: true,
@@ -26,6 +50,7 @@ const pastedImage = Node.create({
     return {
       src: { default: null },
       alt: { default: "" },
+      width: { default: null, parseHTML: () => null },
     };
   },
   parseHTML() {
@@ -67,4 +92,5 @@ export const editorExtensions = [
   TableHeader.extend({ content: "paragraph" }),
   pastedImage,
   cellKeys,
+  selectionMarker,
 ];

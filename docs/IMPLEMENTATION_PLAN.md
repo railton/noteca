@@ -111,3 +111,17 @@ Em experimento separado no Chrome com Vite e IPC de teste, a recarga até exibir
 Container Linux aprovado em ESLint, Prettier, TypeScript, build Vite, 74 testes Vitest, rustfmt, Clippy, oito testes Cargo e oito cenários Playwright. Testes de SQLite e scripts de distribuição aprovados. O Vite alerta sobre o tamanho do JavaScript principal (cerca de 1,53 MB minificado).
 
 AppImage, DEB e RPM gerados em `build/linux/0.1.2/` e NSIS cruzado em `build/windows/0.1.2/`, com SHA-256 conferidos. Para reaproveitar o estágio de dependências do Bake, foi usado o contexto base da v0.1.0, com os mesmos lockfile pnpm e dependências. Os estágios de compilação e testes receberam os fontes e manifestos da 0.1.2. Conferidas a extração do AppImage e as dependências dinâmicas no host Linux. A candidata local não está assinada para atualização.
+
+## 0.1.3 candidata
+
+1. Backup local opcional com rotação, importação Markdown em lote transacional, duplicação e ordem de projetos.
+2. Localizar e substituir nos dois editores, menu contextual, tabelas e imagens, tipografia, ortografia e impressão em PDF.
+3. Testes de regressão, revisão nos dois temas e builds candidatos no Docker. Não publicar até a validação.
+
+### Validação da candidata 0.1.3
+
+Etapas 1 a 3 concluídas localmente. ESLint, Prettier, TypeScript, build Vite, rustfmt, Clippy, testes de SQLite e scripts de distribuição passaram. Foram aprovados 78 testes Vitest, 10 testes Cargo e 13 cenários Playwright. Capturas dos dois temas atualizadas. PDF conferido no Chromium. O Vite ainda avisa sobre o tamanho do JavaScript principal.
+
+AppImage, DEB e RPM em `build/linux/0.1.3/` e NSIS em `build/windows/0.1.3/`, com SHA-256 conferidos. O Docker reutilizou o estágio de dependências da 0.1.0 com o mesmo lockfile pnpm e compilou os fontes e manifestos da 0.1.3. Em container sem rede, o AppImage extraído abriu com perfil temporário e o agendamento gerou um backup JSON válido.
+
+Antes da publicação, testar instalação e execução no Windows nativo, gerar MSI, validar o diálogo de impressão e os dicionários nos dois sistemas, instalar DEB e RPM nas distribuições de destino e assinar os artefatos de atualização. O NSIS foi compilado em Linux. A candidata permanece local.

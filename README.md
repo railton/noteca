@@ -101,6 +101,10 @@ Cada release acompanha o arquivo `SHA256SUMS` para verificação de integridade 
 
 | Atalho | Ação |
 |---|---|
+| `Ctrl+F` / `Ctrl+H` | Localizar / substituir no corpo da nota |
+| `Enter` / `Shift+Enter` | Próxima ocorrência / anterior no campo de busca |
+| `Ctrl+P` | Imprimir a nota ou salvar em PDF pelo diálogo do sistema |
+| `Alt+↑` / `Alt+↓` | Mover o projeto com foco na lista |
 | `Ctrl+K` | Abrir busca global entre projetos |
 | `Ctrl+N` | Criar nova nota no projeto ativo |
 | `Ctrl+Shift+N` | Criar novo projeto |
@@ -113,6 +117,16 @@ Cada release acompanha o arquivo `SHA256SUMS` para verificação de integridade 
 
 ---
 
+## Produtividade na versão 0.1.3
+
+- **Localizar e substituir** funciona no Visual e no Markdown. Busca texto literal sem distinguir maiúsculas. No Visual, considera apenas o texto de cada bloco ou célula. No Markdown, a busca inclui a sintaxe do documento. Use Desfazer para reverter uma substituição.
+- **Menu contextual** no Visual com o botão direito. Em tabelas, permite inserir e excluir linhas e colunas. A primeira linha é o cabeçalho. Para acessar o menu do sistema, use Shift com o clique direito quando o WebView permitir.
+- **Imagens** podem ser selecionadas para definir largura de 25%, 50%, 75%, 100% ou original. A imagem original permanece incorporada no Markdown.
+- **Configurações** permitem escolher a família da fonte do Visual, definir o tamanho entre 12 e 24 px e ativar a ortografia do sistema no Visual. A disponibilidade das correções depende do WebView e dos dicionários instalados.
+- **PDF** pelo botão da impressora ou Ctrl+P. Escolha a saída PDF no diálogo do sistema. Se o Visual não representar o documento, a impressão preserva a fonte Markdown.
+- **Importar Markdown** aceita vários arquivos `.md` UTF-8 na mesma seleção. O lote cria novas notas no projeto e é revertido por inteiro em caso de erro. A opção **Duplicar nota** copia o título e o conteúdo para uma nova nota editável.
+- **Projetos** podem ser reordenados por arraste ou teclado. A ordem é salva localmente.
+
 ## Privacidade e dados locais
 
 - **Onde ficam seus dados:** tudo é armazenado localmente no arquivo `noteca.sqlite3`:
@@ -120,13 +134,25 @@ Cada release acompanha o arquivo `SHA256SUMS` para verificação de integridade 
   - **Windows:** `%LOCALAPPDATA%\app.noteca.desktop\noteca.sqlite3`
 - **Zero coleta de dados:** nenhum conteúdo de notas, nomes de projetos ou métricas de uso é enviado para servidores externos. A única requisição de rede opcional é a leitura anônima do manifesto assinado `latest.json` no GitHub Releases para avisar sobre novas versões — opção que pode ser desativada em **Configurações → Atualizações**.
 
-> **Aviso importante de segurança (`v0.1.1`):** nesta versão, a base SQLite local e os arquivos de backup JSON **ainda não são criptografados em repouso**. Evite guardar senhas, chaves privadas ou credenciais sensíveis até a entrega da **Fase 3 (Notas Protegidas)** e mantenha cópias regulares de backup.
+### Backup automático opcional
+
+Em **Configurações → Armazenamento local**, escolha uma frequência de 1, 6, 24 ou 168 horas. A opção começa desativada. A Noteca verifica o prazo enquanto está aberta, depois de salvar as edições. Se o prazo vencer com o aplicativo fechado, a verificação acontece na próxima abertura. A tela mostra a data e o caminho da cópia mais recente.
+
+As sete cópias automáticas mais recentes ficam na subpasta `backups` ao lado de `noteca.sqlite3`. Os arquivos reservados para a rotação seguem o padrão `noteca-auto-<UUID>.json`. Para restaurar, escolha o JSON no seletor de backup, confira os totais e confirme a substituição. Mantenha também uma cópia manual em outro dispositivo.
+
+> **Aviso importante de segurança** — nesta versão, a base SQLite local e os arquivos de backup JSON **ainda não são criptografados em repouso**. Evite guardar senhas, chaves privadas ou credenciais sensíveis até a entrega da **Fase 3 (Notas Protegidas)** e mantenha cópias regulares de backup.
 
 ---
 
 ## Roadmap
 
-### 0.1.2 em desenvolvimento
+### 0.1.3 candidata
+
+- Busca e substituição, menu contextual, ferramentas de tabela e dimensionamento das imagens.
+- Personalização do editor, ortografia do sistema e impressão em PDF.
+- Backup local agendado, importação em lote, duplicação de notas e ordenação manual de projetos.
+
+### 0.1.2 candidata
 
 - Painéis com títulos e prévias mais legíveis, identificação do projeto no editor e ferramentas agrupadas por função.
 - Seletor Visual/Markdown compacto e confirmação de gravação no rodapé.

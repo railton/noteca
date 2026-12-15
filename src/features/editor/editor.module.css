@@ -157,7 +157,7 @@
   margin: 0.25em 0;
 }
 .visual h2 {
-  font-size: 21px;
+  font-size: 1.4em;
   margin-top: 1.25em;
   margin-bottom: 0.4em;
 }
@@ -482,4 +482,148 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font: 13px/1.5 var(--nt-font-mono);
+}
+.visual :global(.tiptap) {
+  font: var(--note-size)/var(--nt-font-line-height) var(--note-font);
+}
+.code :global(.cm-editor) {
+  font-size: var(--note-size);
+}
+.find,
+.resize {
+  background: var(--nt-panel);
+  border-bottom: 1px solid var(--nt-border);
+  padding: 6px var(--pad);
+}
+.find > div,
+.resize {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.resize {
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.find > div + div {
+  margin-top: 5px;
+}
+.find input {
+  border: 1px solid var(--nt-border);
+  border-radius: var(--nt-radius-control);
+  background: var(--nt-surface);
+  flex: 1;
+  padding: 5px 9px;
+  font-size: 14px;
+}
+.find button,
+.resize button {
+  font-size: 13px;
+  min-height: 30px;
+}
+.context:global(.popup) {
+  position: fixed;
+  right: auto;
+  z-index: 30;
+  width: 240px;
+  max-height: min(70vh, 420px);
+}
+.context small {
+  display: block;
+  padding: 6px;
+  font-size: 11px;
+}
+.visual :global(.ProseMirror-selectednode) {
+  outline: 2px solid var(--nt-focus);
+}
+@container (max-width:570px) {
+  .header > :global(.row) {
+    gap: 1px;
+  }
+  .titleInput {
+    font-size: 21px;
+  }
+  .find,
+  .resize {
+    padding-inline: 10px;
+  }
+}
+.print {
+  display: none;
+}
+@media print {
+  :global(html),
+  :global(body) {
+    height: auto;
+    overflow: visible;
+    color: black;
+    background: white;
+    color-scheme: light;
+  }
+  :global(#root) {
+    display: none;
+  }
+  .print {
+    display: block;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    color: black;
+    font: 11pt/1.55 sans-serif;
+  }
+  .print :is(h1, h2, h3) {
+    break-after: avoid;
+    margin: 1em 0 0.4em;
+  }
+  .print p {
+    margin: 0.5em 0;
+  }
+  .print table {
+    border-collapse: collapse;
+    width: 100%;
+    table-layout: fixed;
+  }
+  .print :is(td, th) {
+    border: 1px solid #888;
+    padding: 4pt;
+    text-align: left;
+  }
+  .print tr,
+  .print img {
+    break-inside: avoid;
+  }
+  .print img {
+    max-width: 100%;
+    max-height: 85vh;
+  }
+  .print pre {
+    white-space: pre-wrap;
+  }
+  .print li[data-type="taskItem"] {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+}
+.find:focus-within ~ .visual [data-note-selection] {
+  background: var(--nt-selected);
+  color: var(--nt-selected-text);
+  outline: 1px solid var(--nt-focus);
+}
+.titleInput:not(:focus) {
+  text-overflow: ellipsis;
+}
+@container (max-width: 540px) {
+  .header > :global(.row) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .titleInput {
+    flex-basis: 100%;
+  }
+  .header {
+    padding-block: 10px 8px;
+  }
+  .metaRow {
+    margin-top: 0;
+  }
 }

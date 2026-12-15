@@ -121,6 +121,23 @@ export function Actions({
               <button onClick={() => set("rename")}>{t.rename}</button>
               {note && (
                 <>
+                  <button
+                    onClick={() =>
+                      run(async () => {
+                        const original = await db("note", { id: note.id });
+                        const id = await db("create", {
+                          project: original.projectId,
+                          title: t.copyOf(original.title),
+                          body: original.bodyMarkdown,
+                        });
+                        await reload(original.projectId, id);
+                        close();
+                        created();
+                      })
+                    }
+                  >
+                    {t.duplicateNote}
+                  </button>
                   {features.favorites && (
                     <button
                       onClick={() =>

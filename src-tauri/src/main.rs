@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod automatic;
 mod database;
 mod updater;
 use database::{Backup, Error, Result};
@@ -20,6 +21,7 @@ struct Storage {
 enum Request {
     Db { action: database::Action },
     Import,
+    AutoBackup,
     Export { name: String, text: String },
     Backup,
     Preview,
@@ -173,23 +175,33 @@ fn dispatch(app: AppHandle, storage: &Mutex<Storage>, input: Request) -> Result<
     let lock = || storage.lock().map_err(|_| Error::Invalid);
     match input {
         Request::Db { action } => database::execute(&mut lock()?.db, action),
+        Request::AutoBackup => automatic::check(
+            &lock()?.db,
+            &app.path()
+                .app_local_data_dir()
+                .map_err(|_| Error::Invalid)?
+                .join("backups"),
+            chrono::Utc::now(),
+        ),
         Request::Import => {
-            let Some(file) = app
+            let Some(files) = app
                 .dialog()
                 .file()
                 .add_filter("Markdown", &["md"])
-                .blocking_pick_file()
+                .blocking_pick_files()
             else {
                 return Ok(Value::Null);
             };
-            let path = selected(file, "md")?;
-            let text = std::fs::read_to_string(&path)?;
-            if text.contains('\0') {
-                return Err(Error::Invalid);
+            let mut result = Vec::new();
+            for file in files {
+                let path = selected(file, "md")?;
+                let text = std::fs::read_to_string(&path)?;
+                if text.contains('\0') {
+                    return Err(Error::Invalid);
+                }
+                result.push(json!({"name":path.file_stem().and_then(|s| s.to_str()).unwrap_or("Sem título"),"text":text.trim_start_matches('\u{feff}')}));
             }
-            Ok(
-                json!({"name":path.file_stem().and_then(|s| s.to_str()).unwrap_or("Sem título"),"text":text.trim_start_matches('\u{feff}')}),
-            )
+            Ok(Value::Array(result))
         }
         Request::Export { name, text } => save(&app, &name, "md", text.as_bytes()),
         Request::Backup => {
@@ -260,6 +272,15 @@ fn main() {
             std::fs::create_dir_all(&path)?;
             let mut db = Connection::open(path.join("noteca.sqlite3"))?;
             database::init(&mut db)?;
+            #[cfg(target_os = "linux")]
+            if let Some(window) = app.get_webview_window("main") {
+                window.with_webview(|webview| {
+                    use webkit2gtk::{WebContextExt, WebViewExt};
+                    if let Some(context) = webview.inner().context() {
+                        context.set_spell_checking_enabled(true);
+                    }
+                })?;
+            }
             app.manage(Mutex::new(Storage { db, pending: None }));
             Ok(())
         })

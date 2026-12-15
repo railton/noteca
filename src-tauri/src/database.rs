@@ -206,7 +206,17 @@ fn validate_preferences(p: &Value) -> Result<()> {
             "projectsWidth" => v.as_u64().is_some_and(|n| (200..=320).contains(&n)),
             "notesWidth" => v.as_u64().is_some_and(|n| (280..=440).contains(&n)),
             "features" => validate_features(v),
-            "checkUpdates" => v.is_boolean(),
+            "checkUpdates" | "spellcheck" => v.is_boolean(),
+            "fontSize" => v.as_u64().is_some_and(|n| (12..=24).contains(&n)),
+            "fontFamily" => matches!(s, "system" | "serif" | "mono"),
+            "backupHours" => matches!(v.as_u64(), Some(0 | 1 | 6 | 24 | 168)),
+            "projectOrder" => v.as_array().is_some_and(|ids| {
+                let mut seen = HashSet::new();
+                ids.iter().all(|id| {
+                    id.as_str()
+                        .is_some_and(|id| valid_id(id) && seen.insert(id))
+                })
+            }),
             _ => false,
         })?;
     }
@@ -576,8 +586,18 @@ pub fn restore(db: &mut Connection, backup: Backup) -> Result<()> {
 }
 
 #[derive(Deserialize)]
+pub struct ImportedNote {
+    title: String,
+    body: String,
+}
+
+#[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase")]
 pub enum Action {
+    ImportNotes {
+        project: String,
+        notes: Vec<ImportedNote>,
+    },
     Load,
     Note {
         id: String,
@@ -687,6 +707,21 @@ pub fn execute(db: &mut Connection, action: Action) -> Result<Value> {
             )?;
             tx.commit()?;
             1
+        }
+        Action::ImportNotes { project, notes } => {
+            check(valid_id(&project) && !notes.is_empty())?;
+            let tx = db.transaction()?;
+            for (i, note) in notes.into_iter().enumerate() {
+                check(!note.title.contains('\0') && !note.body.contains('\0'))?;
+                let id = if i == 0 {
+                    key.clone()
+                } else {
+                    Uuid::new_v4().to_string()
+                };
+                tx.execute("INSERT INTO notes(id,project,title,body,created,updated) VALUES(?1,?2,?3,?4,?5,?5)",params![id,project,note.title,note.body,time])?;
+            }
+            tx.commit()?;
+            return Ok(json!(key));
         }
         Action::Create {
             project,
@@ -943,6 +978,24 @@ mod tests {
 
     fn act(db: &mut Connection, value: Value) -> Value {
         execute(db, serde_json::from_value(value).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn batch_import_is_atomic() -> Result<()> {
+        let mut db = Connection::open_in_memory()?;
+        init(&mut db)?;
+        let project = act(&mut db, json!({"op":"project","name":"Importação"}));
+        let mut input = json!({"op":"importNotes","project":project,"notes":[{"title":"A","body":"Olá"},{"title":"B","body":"\0"}]});
+        assert!(execute(&mut db, serde_json::from_value(input.clone())?).is_err());
+        assert!(snapshot(&db)?.notes.is_empty());
+        input["notes"][1]["body"] = json!("Texto");
+        let id = act(&mut db, input);
+        assert_eq!(snapshot(&db)?.notes.len(), 2);
+        assert_eq!(load_note(&db, id.as_str().unwrap())?.body_markdown, "Olá");
+        assert!(validate_preferences(&json!({"fontSize":25})).is_err());
+        assert!(validate_preferences(&json!({"backupHours":2})).is_err());
+        assert!(validate_preferences(&json!({"projectOrder":[project,project]})).is_err());
+        Ok(())
     }
 
     #[test]

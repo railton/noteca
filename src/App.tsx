@@ -24,6 +24,8 @@ import { UpdateDialog } from "./features/updates/UpdateDialog";
 
 import { NoteList } from "./features/notes/Notes";
 import { Editor } from "./features/editor/Editor";
+import { useAutomaticBackup } from "./stores/backup";
+import { orderedProjects, reorder } from "./features/projects/order";
 import { Divider } from "./features/projects/Divider";
 import { Search } from "./features/search/Search";
 import { imported } from "./features/editor/markdown";
@@ -49,8 +51,17 @@ import css from "./themes/app.module.css";
 
 export function App() {
   const { lang, t } = useI18n();
-  const { projects, notes, tags, view, current, prefs, busy, error, blocked } =
-    useWorkspace();
+  const {
+    projects: allProjects,
+    notes,
+    tags,
+    view,
+    current,
+    prefs,
+    busy,
+    error,
+    blocked,
+  } = useWorkspace();
   const features = resolveFeatures(prefs.features);
   const generation = useWorkspace((s) => s.generation);
   const updateInfo = useUpdater((s) => s.info);
@@ -64,6 +75,13 @@ export function App() {
     matchMedia("(prefers-color-scheme: dark)").matches,
   );
   const [ready, start] = useState(false);
+  useAutomaticBackup(ready);
+  const projects = orderedProjects(allProjects, prefs.projectOrder);
+  const [dropTarget, markDrop] = useState("");
+  const moveProject = (id: string, target: string) => {
+    const projectOrder = reorder(projects, id, target);
+    if (projectOrder) prefer({ projectOrder });
+  };
   const activeProject =
     view?.kind === "project"
       ? projects.find((p) => p.id === view.projectId)
@@ -120,10 +138,16 @@ export function App() {
       }
       const input = fromFile ? await file("import") : null;
       if (fromFile && !input) return;
-      const data = input
-        ? imported(input.name, input.text)
-        : { title: t.untitled, body: "" };
-      const id = await db("create", { project: activeProject.id, ...data });
+      const id = input
+        ? await db("importNotes", {
+            project: activeProject.id,
+            notes: input.map((f) => imported(f.name, f.text)),
+          })
+        : await db("create", {
+            project: activeProject.id,
+            title: t.untitled,
+            body: "",
+          });
       await reload(activeProject.id, id);
       go("editor");
       requestAnimationFrame(() => {
@@ -312,7 +336,7 @@ export function App() {
           {t.createProject}
         </button>
       )}
-      {projects.map((p) => {
+      {projects.map((p, index) => {
         const isCurrentProject =
           activeView?.kind === "project" && activeView.projectId === p.id;
         return (
@@ -320,6 +344,24 @@ export function App() {
             className="item"
             data-active={isCurrentProject}
             key={p.id}
+            data-drop={dropTarget === p.id}
+            onDragOver={(e) => {
+              if (
+                e.dataTransfer.types.includes("application/x-noteca-project")
+              ) {
+                e.preventDefault();
+                markDrop(p.id);
+              }
+            }}
+            onDragLeave={() => markDrop("")}
+            onDrop={(e) => {
+              e.preventDefault();
+              markDrop("");
+              moveProject(
+                e.dataTransfer.getData("application/x-noteca-project"),
+                p.id,
+              );
+            }}
             onContextMenu={(e) => {
               e.preventDefault();
               void menu(p);
@@ -327,6 +369,21 @@ export function App() {
           >
             <button
               aria-current={isCurrentProject}
+              draggable
+              title={t.projectOrder}
+              aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+              onDragStart={(e) => {
+                e.dataTransfer.effectAllowed = "move";
+                e.dataTransfer.setData("application/x-noteca-project", p.id);
+              }}
+              onDragEnd={() => markDrop("")}
+              onKeyDown={(e) => {
+                if (!e.altKey || !["ArrowUp", "ArrowDown"].includes(e.key))
+                  return;
+                e.preventDefault();
+                const next = projects[index + (e.key === "ArrowUp" ? -1 : 1)];
+                if (next) moveProject(p.id, next.id);
+              }}
               onClick={() =>
                 void switchView({ kind: "project", projectId: p.id })
               }

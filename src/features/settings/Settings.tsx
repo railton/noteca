@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useBackup } from "../../stores/backup";
 import { Dialog } from "../../components/Dialog";
 import { file } from "../../repositories/local";
 import {
@@ -24,6 +25,7 @@ import styles from "./settings.module.css";
 export function Settings({ close }: { close: () => void }) {
   const { t } = useI18n();
   const prefs = useWorkspace((s) => s.prefs);
+  const backup = useBackup();
   const features = resolveFeatures(prefs.features);
   const checkUpdatesEnabled = prefs.checkUpdates !== false;
   const updater = useUpdater();
@@ -79,7 +81,43 @@ export function Settings({ close }: { close: () => void }) {
               value={prefs.language}
               onChange={(language) => prefer({ language })}
             />
+            <label>
+              {t.editorFont}
+              <select
+                value={prefs.fontFamily ?? "system"}
+                onChange={(e) =>
+                  prefer({
+                    fontFamily: e.target.value as "system" | "mono" | "serif",
+                  })
+                }
+              >
+                <option value="system">{t.sans}</option>
+                <option value="serif">{t.serif}</option>
+                <option value="mono">{t.mono}</option>
+              </select>
+            </label>
+            <label>
+              {t.fontSize}
+              <select
+                value={prefs.fontSize ?? 15}
+                onChange={(e) => prefer({ fontSize: Number(e.target.value) })}
+              >
+                {Array.from({ length: 13 }, (_, i) => (
+                  <option key={i} value={12 + i}>
+                    {12 + i} px
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
+          <label className={styles.toggle}>
+            <input
+              type="checkbox"
+              checked={prefs.spellcheck ?? false}
+              onChange={(e) => prefer({ spellcheck: e.target.checked })}
+            />
+            {t.spellcheck}
+          </label>
         </section>
 
         <section className={styles.section}>
@@ -192,6 +230,27 @@ export function Settings({ close }: { close: () => void }) {
             <h3>{t.localStorageTitle}</h3>
           </div>
           <p>{t.localStorageDesc}</p>
+          <label>
+            {t.autoBackup}
+            <select
+              value={prefs.backupHours ?? 0}
+              onChange={(e) => prefer({ backupHours: Number(e.target.value) })}
+            >
+              {[0, 1, 6, 24, 168].map((hours, i) => (
+                <option key={hours} value={hours}>
+                  {t.intervals[i]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p>{t.backupDetails}</p>
+          {!!prefs.backupHours && backup.saved && (
+            <p role="status">
+              {t.lastBackup} {new Date(backup.saved).toLocaleString()}
+              <br />
+              {backup.directory}
+            </p>
+          )}
           <div className={styles.actionRow}>
             <button
               type="button"

@@ -13,6 +13,10 @@ type Command = {
   note: [{ id: string }, Note];
   project: [{ id?: string; name: string }, string | null];
   deleteProject: [{ id: string; count: number }, null];
+  importNotes: [
+    { project: string; notes: { title: string; body: string }[] },
+    string,
+  ];
   create: [{ project: string; title: string; body: string }, string];
   move: [{ id: string; project: string }, null];
   deleteNote: [{ id: string }, null];
@@ -44,7 +48,8 @@ export const db = <K extends keyof Command>(op: K, args: Command[K][0]) =>
     input: { kind: "db", action: { op, ...args } },
   });
 type Files = {
-  import: { name: string; text: string } | null;
+  import: { name: string; text: string }[] | null;
+  autoBackup: { saved: string; directory: string } | null;
   backup: boolean;
   preview: { projects: number; notes: number } | null;
   cancel: null;

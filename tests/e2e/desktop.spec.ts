@@ -21,6 +21,16 @@ test.beforeEach(async ({ page }) => {
           { input }: { input: { kind?: string; action?: Row } },
         ) => {
           if (input.kind === "clipboardImage") return null;
+          if (input.kind === "autoBackup")
+            return {
+              saved: new Date().toISOString(),
+              directory: "/teste/backups",
+            };
+          if (input.kind === "import")
+            return [
+              { name: "a", text: "# Primeira\n\nTeste de impressão" },
+              { name: "Segunda", text: "Segunda nota" },
+            ];
           if (input.kind === "checkUpdate") {
             const mock = sessionStorage.getItem("mockUpdate");
             if (mock) return JSON.parse(mock);
@@ -68,6 +78,22 @@ test.beforeEach(async ({ page }) => {
                 preferences: structuredClone(preferences),
               };
             }
+            case "importNotes": {
+              const batch = a.notes as { title: string; body: string }[];
+              const first = "batch" + notes.length;
+              for (const item of batch)
+                notes.push({
+                  id: "batch" + notes.length,
+                  projectId: a.project,
+                  title: item.title,
+                  bodyMarkdown: item.body,
+                  revision: 0,
+                  createdAt: date,
+                  updatedAt: date,
+                });
+              persist();
+              return first;
+            }
             case "note": {
               const found = notes.find((n) => n.id === a.id);
               if (!found) throw Error("Nota não encontrada");
@@ -77,13 +103,16 @@ test.beforeEach(async ({ page }) => {
               Object.assign(preferences, a.value);
               persist();
               return null;
-            case "project":
-              projects.push({ id: "p", name: a.name });
+            case "project": {
+              const pid = projects.length ? "p" + projects.length : "p";
+              projects.push({ id: pid, name: a.name });
               persist();
-              return "p";
-            case "create":
+              return pid;
+            }
+            case "create": {
+              const nid = notes.length ? "n" + notes.length : "n";
               notes.push({
-                id: "n",
+                id: nid,
                 projectId: a.project,
                 title: a.title,
                 bodyMarkdown: a.body,
@@ -96,7 +125,8 @@ test.beforeEach(async ({ page }) => {
                 updatedAt: date,
               });
               persist();
-              return "n";
+              return nid;
+            }
             case "favorite": {
               const target = notes.find((n) => n.id === a.id);
               if (target) target.favorite = !!a.favorite;
@@ -356,6 +386,9 @@ test("colar imagem capturada no editor visual, alternar modo e persistir", async
   });
   const img = editor.locator("img[src]");
   await expect(img).toBeVisible();
+  await img.click();
+  await page.getByRole("button", { name: "50%", exact: true }).click();
+  await expect(img).toHaveAttribute("width", "50%");
   expect(await img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(1);
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(page.getByText("Salvo localmente")).toBeVisible();
@@ -366,7 +399,7 @@ test("colar imagem capturada no editor visual, alternar modo e persistir", async
   await page.getByRole("button", { name: "Visual", exact: true }).click();
   await expect(img).toBeVisible();
   await page.reload();
-  await expect(editor.locator("img[src]")).toBeVisible();
+  await expect(editor.locator("img[src]")).toHaveAttribute("width", "50%");
 });
 
 test("detecta idioma em inglês do SO e permite alternar nas configurações", async ({
@@ -590,4 +623,115 @@ test("painéis com conteúdo, ferramentas e rodapé nos dois temas", async ({
     }
     await page.setViewportSize({ width: 1440, height: 900 });
   }
+});
+
+test("localiza, substitui e desfaz nos modos Visual e Markdown", async ({
+  page,
+}) => {
+  const visual = page.locator(".tiptap");
+  await visual.fill("Café e café");
+  await page.keyboard.press("Control+f");
+  const field = page.getByRole("textbox", { name: "Localizar na nota" });
+  await field.fill("café");
+  await expect(page.getByText("1/2", { exact: true })).toBeVisible();
+  await expect(visual.locator("[data-note-selection]")).toHaveText("Café");
+  await field.press("Enter");
+  await expect(page.getByText("2/2", { exact: true })).toBeVisible();
+  await page.keyboard.press("Control+h");
+  await page.getByPlaceholder("Substituir por").fill("chá");
+  await page.getByRole("button", { name: "Substituir tudo" }).click();
+  await expect(visual).toHaveText("chá e chá");
+  await field.press("Escape");
+  await page.getByRole("button", { name: "Desfazer" }).click();
+  await expect(visual).toHaveText("Café e café");
+  await page.getByRole("button", { name: "Markdown", exact: true }).click();
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("Control+h");
+  await field.fill("café");
+  await page.getByPlaceholder("Substituir por").fill("água");
+  await page.getByRole("button", { name: "Substituir", exact: true }).click();
+  await expect(page.locator(".cm-content")).toContainText("água e café");
+  await field.press("Escape");
+  await page.getByRole("button", { name: "Visual", exact: true }).click();
+  await expect(visual).toHaveText("água e café");
+});
+test("menu contextual da célula insere coluna e confirma exclusão", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Tabela", exact: true }).click();
+  await page.getByRole("button", { name: "Inserir tabela" }).click();
+  const cell = page.locator(".tiptap td").first();
+  await cell.click({ button: "right" });
+  await page.getByRole("button", { name: "Inserir coluna à esquerda" }).click();
+  await expect(page.locator(".tiptap th")).toHaveCount(3);
+  await cell.click({ button: "right" });
+  page.once("dialog", (d) => d.dismiss());
+  await page.getByRole("button", { name: "Excluir coluna" }).click();
+  await expect(page.locator(".tiptap th")).toHaveCount(3);
+  await cell.click({ button: "right" });
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Excluir coluna" }).click();
+  await expect(page.locator(".tiptap th")).toHaveCount(2);
+});
+test("duplica e persiste tipografia e verificação ortográfica", async ({
+  page,
+}) => {
+  await page.getByLabel("Título da nota").fill("Plano");
+  await page.locator(".tiptap").fill("Texto de referência");
+  await page.getByRole("button", { name: /Ações da nota/ }).click();
+  await page.getByRole("button", { name: "Duplicar nota" }).click();
+  await expect(page.getByLabel("Título da nota")).toHaveValue("Cópia de Plano");
+  await expect(page.locator(".tiptap")).toHaveText("Texto de referência");
+  await page.getByRole("button", { name: "Configurações" }).click();
+  await page.getByLabel("Fonte do editor visual").selectOption("serif");
+  await page.getByLabel("Tamanho do texto").selectOption("19");
+  await page.getByLabel(/Verificação ortográfica/).check();
+  await page.getByRole("button", { name: "Fechar" }).click();
+  await page.reload();
+  await expect(page.locator(".tiptap")).toHaveCSS("font-size", "19px");
+  await expect(page.locator(".tiptap")).toHaveAttribute("spellcheck", "true");
+});
+
+test("importa o lote, imprime apenas a nota e configura o backup", async ({
+  page,
+}, info) => {
+  await page.getByRole("button", { name: "Importar Markdown" }).click();
+  await expect(page.getByLabel("Título da nota")).toHaveValue("Primeira");
+  await expect(page.getByText("Segunda", { exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    window.print = () => {};
+  });
+  await page.keyboard.press("Control+p");
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator("body > article")).toContainText(
+    "Teste de impressão",
+  );
+  await expect(page.locator("#root")).toBeHidden();
+  const pdf = await page.pdf({ path: info.outputPath("nota.pdf") });
+  expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
+  await page.emulateMedia({ media: "screen" });
+  await page.getByRole("button", { name: "Configurações" }).click();
+  await page.getByLabel("Backup automático local").selectOption("6");
+  await expect(page.getByText(/Última cópia automática/)).toContainText(
+    "/teste/backups",
+  );
+  await page.screenshot({ path: info.outputPath("settings.png") });
+});
+
+test("reordena projetos por teclado e arraste", async ({ page }) => {
+  await page.getByRole("button", { name: "Criar projeto" }).first().click();
+  await page.getByLabel("Nome do projeto").fill("Trabalho");
+  await page.getByText("Criar", { exact: true }).click();
+  const group = page.locator("section").first();
+  const row = group.getByRole("button", { name: /^Trabalho/ });
+  const other = group.getByRole("button", { name: /^Projeto Noteca/ });
+  await row.press("Alt+ArrowUp");
+  await page.reload();
+  await expect(group.locator('[draggable="true"]').first()).toContainText(
+    "Trabalho",
+  );
+  await row.dragTo(other);
+  await expect(group.locator('[draggable="true"]').first()).toContainText(
+    "Projeto Noteca",
+  );
 });

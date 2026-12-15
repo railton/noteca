@@ -93,3 +93,14 @@ O `docker-bake.hcl` compartilha um estágio base (`Debian 12` + `Node 22` + `pnp
 - **`check`**: executa verificações de SQLite, ESLint, Prettier, Vitest, build TypeScript/Vite, `rustfmt`, Clippy (`-D warnings`), Cargo Test e Playwright E2E com Chromium headless.
 - **`linux`**: compila o binário com `[profile.release]` (`strip = true`, `lto = true`, `codegen-units = 1`, `opt-level = "s"`, `panic = "abort"`), gera `.deb` e `.rpm` via Tauri e monta o `.AppImage` fino via `scripts/pack-thin-appimage.sh` (sem embutir WebKitGTK, validando bibliotecas com `ldd` no `AppRun`).
 - **`windows`**: realiza compilação cruzada `x86_64-pc-windows-msvc` com `cargo-xwin` + LLVM e empacota o instalador NSIS com ícone multi-resolução e `embedBootstrapper` do WebView2. Na CI de release, o runner Windows nativo também gera o `.msi` e assina os artefatos do auto-updater.
+
+
+## Produtividade e persistência na 0.1.3
+
+A busca local opera nas posições do ProseMirror ou do CodeMirror. Os trechos contíguos de texto podem ter marcas diferentes. No Visual, cada substituição herda as marcas do primeiro caractere e o conjunto de mudanças entra em uma transação de histórico. O redimensionamento não recodifica a imagem. O título opcional de uma imagem Markdown armazena a largura como `"noteca-width=50%"`. Títulos desconhecidos permanecem no modo fonte.
+
+A impressão usa um documento temporário construído a partir do esquema restrito do editor, sem inserir HTML do usuário. A folha de estilos de impressão exclui a interface. A integração Linux declara diretamente a biblioteca webkit2gtk já presente no Tauri para habilitar a verificação de ortografia do WebContext. O atributo spellcheck é aplicado ao Visual conforme a preferência. O arraste de projetos usa eventos HTML, com a captura de arquivos pelo Tauri desativada.
+
+A ordem dos projetos é uma preferência de IDs únicos. A importação seleciona arquivos pelo diálogo nativo, lê todos antes da escrita e cria o conjunto em uma única transação SQLite. O frontend reaproveita o mesmo tratamento do título Markdown para cada arquivo.
+
+O temporizador de backup é local ao processo e aguarda o salvamento. Rust consulta o intervalo validado no SQLite e a hora de modificação das cópias no diretório privado de dados. Grava JSON em um arquivo temporário no mesmo diretório, sincroniza e publica sem sobrescrita. A rotação só ocorre após a nova gravação e considera arquivos regulares com o padrão reservado. Nenhum caminho de destino é fornecido pelo frontend.

@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { EditorContent, useEditor, type Editor as Tip } from "@tiptap/react";
 import { insertPlainText } from "./paste";
 import { editorExtensions } from "./extensions";
+import { FindBar } from "./FindBar";
+import { ContextTools, TableTools } from "./ContextTools";
+import { printNote } from "./print";
 import { TableDialog } from "./TableDialog";
 import { HistoryDialog } from "./HistoryDialog";
 import { basicSetup } from "codemirror";
@@ -28,6 +31,8 @@ import {
   Check,
   Folder,
   FileDown,
+  Printer,
+  Search,
   MoreHorizontal,
   Star,
   History,
@@ -60,6 +65,7 @@ function CodeEditor({ initial }: { initial: string }) {
   const { t } = useI18n();
   const parent = useRef<HTMLDivElement>(null);
   const label = t.noteMarkdownAria;
+  const [target, setTarget] = useState<EditorView>();
   useEffect(() => {
     const view = new EditorView({
       parent: parent.current!,
@@ -75,9 +81,15 @@ function CodeEditor({ initial }: { initial: string }) {
         }),
       ],
     });
+    setTarget(view);
     return () => view.destroy();
   }, [label]);
-  return <div ref={parent} className={styles.code} />;
+  return (
+    <>
+      {target && <FindBar target={target} />}
+      <div ref={parent} className={styles.code} />
+    </>
+  );
 }
 
 function Toolbar({ editor: e }: { editor: Tip }) {
@@ -192,19 +204,7 @@ function Toolbar({ editor: e }: { editor: Tip }) {
               {label}
             </button>
           ))}
-          {e.isActive("table") && (
-            <>
-              <button onClick={() => chain().addRowAfter().run()}>
-                {t.addRow}
-              </button>
-              <button onClick={() => chain().addColumnAfter().run()}>
-                {t.addColumn}
-              </button>
-              <button onClick={() => chain().deleteTable().run()}>
-                {t.deleteTable}
-              </button>
-            </>
-          )}
+          {e.isActive("table") && <TableTools editor={e} />}
         </div>
       </details>
       {tableOpen && (
@@ -258,6 +258,7 @@ function Visual({
   doc: ReturnType<typeof visual>;
 }) {
   const { t } = useI18n();
+  const spellcheck = useWorkspace((s) => s.prefs.spellcheck ?? false);
   const pasteHandled = useRef(false);
   const pasteTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => clearTimeout(pasteTimer.current), []);
@@ -434,11 +435,14 @@ function Visual({
   });
   useEffect(() => {
     editor?.view.dom.setAttribute("aria-label", t.noteContentAria);
-  }, [editor, t.noteContentAria]);
+    if (editor) editor.view.dom.spellcheck = spellcheck;
+  }, [editor, t.noteContentAria, spellcheck]);
   return (
     editor && (
       <>
         <Toolbar editor={editor} />
+        <ContextTools editor={editor} />
+        <FindBar target={editor} />
         <EditorContent className={styles.visual} editor={editor} />
       </>
     )
@@ -511,8 +515,33 @@ export function Editor({
     } else prefer({ editorMode: visualMode ? "visual" : "markdown" });
   }
   const title = note.title.trim() || t.untitled;
+  useEffect(() => {
+    const print = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "p") {
+        event.preventDefault();
+        if (!blocked && !document.querySelector("dialog[open]"))
+          void printNote(title, note.bodyMarkdown).catch(report);
+      }
+    };
+    window.addEventListener("keydown", print);
+    return () => window.removeEventListener("keydown", print);
+  }, [title, note.bodyMarkdown, blocked]);
+  const family =
+    prefs.fontFamily === "serif"
+      ? "Georgia, serif"
+      : prefs.fontFamily === "mono"
+        ? "var(--nt-font-mono)"
+        : "var(--nt-font-ui)";
   return (
-    <div className={styles.editor}>
+    <div
+      className={styles.editor}
+      style={
+        {
+          "--note-size": (prefs.fontSize ?? 15) + "px",
+          "--note-font": family,
+        } as React.CSSProperties
+      }
+    >
       <div className={styles.header}>
         <div className="row">
           <input
@@ -559,6 +588,25 @@ export function Editor({
               <History />
             </button>
           )}
+          {!trashed && (
+            <button
+              aria-label={t.findNote}
+              title={t.findNote + " (Ctrl+H)"}
+              onClick={() => window.dispatchEvent(new Event("noteca-find"))}
+            >
+              <Search />
+            </button>
+          )}
+          <button
+            aria-label={t.printNote}
+            title={t.printNote + " (Ctrl+P)"}
+            disabled={blocked}
+            onClick={() =>
+              void printNote(title, note.bodyMarkdown).catch(report)
+            }
+          >
+            <Printer />
+          </button>
           <button
             aria-label={t.exportMarkdown}
             title={t.exportMarkdown}

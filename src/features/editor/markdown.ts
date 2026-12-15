@@ -151,8 +151,19 @@ function convert(n: Nodes, marks: Marks = []): JSONContent[] {
       if (!allowed(n.url) || n.title) return unsupported();
       return children([...marks, { type: "link", attrs: { href: n.url } }]);
     case "image":
-      if (marks.length || n.title || !allowedImage(n.url)) return unsupported();
-      return [{ type: "image", attrs: { src: n.url, alt: n.alt ?? "" } }];
+      if (marks.length || !allowedImage(n.url)) return unsupported();
+      if (n.title && !/^noteca-width=(25|50|75|100)%$/.test(n.title))
+        return unsupported();
+      return [
+        {
+          type: "image",
+          attrs: {
+            src: n.url,
+            alt: n.alt ?? "",
+            width: n.title?.split("=")[1] ?? null,
+          },
+        },
+      ];
     case "inlineCode":
       if (marks.length) return unsupported();
       return [{ type: "text", text: n.value, marks: [{ type: "code" }] }];
@@ -288,6 +299,7 @@ function back(n: JSONContent): Branch {
         type: "image",
         url: src,
         alt: String(n.attrs?.alt ?? ""),
+        title: n.attrs?.width ? "noteca-width=" + n.attrs.width : null,
       };
     }
     case "bulletList":

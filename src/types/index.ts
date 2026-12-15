@@ -62,6 +62,11 @@ export type Prefs = {
   lastNoteId?: string;
   features?: Partial<FeatureFlags>;
   checkUpdates?: boolean;
+  backupHours?: number;
+  projectOrder?: string[];
+  fontFamily?: "system" | "serif" | "mono";
+  fontSize?: number;
+  spellcheck?: boolean;
 };
 export type UpdateInfo = {
   available: boolean;
