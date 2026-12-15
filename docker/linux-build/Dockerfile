@@ -17,7 +17,7 @@ RUN rustup component add rustfmt clippy && pnpm exec playwright install --with-d
 COPY . .
 RUN python3 tests/sqlite.py && pnpm lint && pnpm format:check && pnpm test && pnpm build
 RUN if ! test -f src-tauri/Cargo.lock; then cargo generate-lockfile --manifest-path src-tauri/Cargo.toml; fi \
-    && cargo fmt --manifest-path src-tauri/Cargo.toml \
+    && cargo fmt --manifest-path src-tauri/Cargo.toml --check \
     && cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings \
     && cargo test --locked --manifest-path src-tauri/Cargo.toml
 RUN pnpm test:e2e

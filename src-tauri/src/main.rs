@@ -45,8 +45,16 @@ fn encode_base64(input: &[u8]) -> String {
         let n = (b0 << 16) | (b1 << 8) | b2;
         out.push(TABLE[((n >> 18) & 63) as usize] as char);
         out.push(TABLE[((n >> 12) & 63) as usize] as char);
-        out.push(if chunk.len() > 1 { TABLE[((n >> 6) & 63) as usize] as char } else { '=' });
-        out.push(if chunk.len() > 2 { TABLE[(n & 63) as usize] as char } else { '=' });
+        out.push(if chunk.len() > 1 {
+            TABLE[((n >> 6) & 63) as usize] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            TABLE[(n & 63) as usize] as char
+        } else {
+            '='
+        });
     }
     out
 }
@@ -127,7 +135,11 @@ fn read_clipboard_image(_app: &AppHandle) -> Result<Option<String>> {
 
 fn selected(path: FilePath, extension: &str) -> Result<PathBuf> {
     let path = path.into_path().map_err(|_| Error::Invalid)?;
-    if path.extension().and_then(|s| s.to_str()).is_some_and(|s| s.eq_ignore_ascii_case(extension)) {
+    if path
+        .extension()
+        .and_then(|s| s.to_str())
+        .is_some_and(|s| s.eq_ignore_ascii_case(extension))
+    {
         Ok(path)
     } else {
         Err(Error::Invalid)
@@ -135,11 +147,21 @@ fn selected(path: FilePath, extension: &str) -> Result<PathBuf> {
 }
 
 fn save(app: &AppHandle, name: &str, extension: &str, data: &[u8]) -> Result<Value> {
-    let safe: String = name.chars().filter(|c| c.is_alphanumeric() || " -_".contains(*c)).take(56).collect();
-    let file = app.dialog().file().add_filter(extension, &[extension])
-        .set_file_name(format!("{}.{}", safe.trim(), extension)).blocking_save_file();
-    let Some(file) = file else { return Ok(json!(false)); };
-    let path = selected(file,extension)?;
+    let safe: String = name
+        .chars()
+        .filter(|c| c.is_alphanumeric() || " -_".contains(*c))
+        .take(56)
+        .collect();
+    let file = app
+        .dialog()
+        .file()
+        .add_filter(extension, &[extension])
+        .set_file_name(format!("{}.{}", safe.trim(), extension))
+        .blocking_save_file();
+    let Some(file) = file else {
+        return Ok(json!(false));
+    };
+    let path = selected(file, extension)?;
     let mut tmp = tempfile::NamedTempFile::new_in(path.parent().ok_or(Error::Invalid)?)?;
     tmp.write_all(data)?;
     tmp.as_file().sync_all()?;
@@ -150,23 +172,41 @@ fn save(app: &AppHandle, name: &str, extension: &str, data: &[u8]) -> Result<Val
 fn dispatch(app: AppHandle, storage: &Mutex<Storage>, input: Request) -> Result<Value> {
     let lock = || storage.lock().map_err(|_| Error::Invalid);
     match input {
-        Request::Db { action } => database::execute(&mut lock()?.db,action),
+        Request::Db { action } => database::execute(&mut lock()?.db, action),
         Request::Import => {
-            let Some(file) = app.dialog().file().add_filter("Markdown", &["md"]).blocking_pick_file() else { return Ok(Value::Null); };
-            let path = selected(file,"md")?;
+            let Some(file) = app
+                .dialog()
+                .file()
+                .add_filter("Markdown", &["md"])
+                .blocking_pick_file()
+            else {
+                return Ok(Value::Null);
+            };
+            let path = selected(file, "md")?;
             let text = std::fs::read_to_string(&path)?;
-            if text.contains('\0') { return Err(Error::Invalid); }
-            Ok(json!({"name":path.file_stem().and_then(|s| s.to_str()).unwrap_or("Sem título"),"text":text.trim_start_matches('\u{feff}')}))
+            if text.contains('\0') {
+                return Err(Error::Invalid);
+            }
+            Ok(
+                json!({"name":path.file_stem().and_then(|s| s.to_str()).unwrap_or("Sem título"),"text":text.trim_start_matches('\u{feff}')}),
+            )
         }
-        Request::Export { name,text } => save(&app,&name,"md",text.as_bytes()),
+        Request::Export { name, text } => save(&app, &name, "md", text.as_bytes()),
         Request::Backup => {
             let data = serde_json::to_vec_pretty(&database::snapshot(&lock()?.db)?)?;
-            save(&app,"Noteca-backup","json",&data)
+            save(&app, "Noteca-backup", "json", &data)
         }
         Request::Preview => {
             lock()?.pending = None;
-            let Some(file) = app.dialog().file().add_filter("Backup", &["json"]).blocking_pick_file() else { return Ok(Value::Null); };
-            let backup: Backup = serde_json::from_slice(&std::fs::read(selected(file,"json")?)?)?;
+            let Some(file) = app
+                .dialog()
+                .file()
+                .add_filter("Backup", &["json"])
+                .blocking_pick_file()
+            else {
+                return Ok(Value::Null);
+            };
+            let backup: Backup = serde_json::from_slice(&std::fs::read(selected(file, "json")?)?)?;
             backup.validate()?;
             let summary = json!({"projects":backup.projects.len(),"notes":backup.notes.len()});
             lock()?.pending = Some(backup);
@@ -178,9 +218,14 @@ fn dispatch(app: AppHandle, storage: &Mutex<Storage>, input: Request) -> Result<
             database::restore(&mut state.db, backup)?;
             Ok(Value::Null)
         }
-        Request::Cancel => { lock()?.pending = None; Ok(Value::Null) }
+        Request::Cancel => {
+            lock()?.pending = None;
+            Ok(Value::Null)
+        }
         Request::ClipboardImage => Ok(json!(read_clipboard_image(&app)?)),
-        Request::CheckUpdate | Request::InstallUpdate | Request::OpenReleases => Err(Error::Invalid),
+        Request::CheckUpdate | Request::InstallUpdate | Request::OpenReleases => {
+            Err(Error::Invalid)
+        }
     }
 }
 
@@ -195,7 +240,9 @@ async fn request(app: AppHandle, input: Request) -> std::result::Result<Value, S
     tauri::async_runtime::spawn_blocking(move || {
         let storage: State<'_, Mutex<Storage>> = app.state();
         dispatch(app.clone(), &storage, input).map_err(|e| e.to_string())
-    }).await.map_err(|_| "Falha na operação local.".to_owned())?
+    })
+    .await
+    .map_err(|_| "Falha na operação local.".to_owned())?
 }
 
 fn main() {

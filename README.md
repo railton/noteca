@@ -120,24 +120,25 @@ Cada release acompanha o arquivo `SHA256SUMS` para verificação de integridade 
   - **Windows:** `%LOCALAPPDATA%\app.noteca.desktop\noteca.sqlite3`
 - **Zero coleta de dados:** nenhum conteúdo de notas, nomes de projetos ou métricas de uso é enviado para servidores externos. A única requisição de rede opcional é a leitura anônima do manifesto assinado `latest.json` no GitHub Releases para avisar sobre novas versões — opção que pode ser desativada em **Configurações → Atualizações**.
 
-> **Aviso importante de segurança (`v0.1.0`):** nesta versão, a base SQLite local e os arquivos de backup JSON **ainda não são criptografados em repouso**. Evite guardar senhas, chaves privadas ou credenciais sensíveis até a entrega da **Fase 3 (Notas Protegidas)** e mantenha cópias regulares de backup.
+> **Aviso importante de segurança (`v0.1.1`):** nesta versão, a base SQLite local e os arquivos de backup JSON **ainda não são criptografados em repouso**. Evite guardar senhas, chaves privadas ou credenciais sensíveis até a entrega da **Fase 3 (Notas Protegidas)** e mantenha cópias regulares de backup.
 
 ---
 
 ## Roadmap
 
-- **Fase 1 — MVP Desktop Offline (`v0.1.0`)**
+- **Fase 1 — MVP Desktop Offline (`v0.1.1`)**
   - [x] Interface de três painéis com temas claro, escuro e automático
   - [x] CRUD de projetos e notas, editor duplo (Tiptap 3 + CodeMirror 6 / GFM), tabelas e colagem de imagens
   - [x] Persistência SQLite local (WAL + FTS5 sem acentos), autossalvamento e recuperação de rascunhos
   - [x] Importação/exportação `.md`, backup/restauração JSON atômica e instaladores enxutos (~4 MB)
-  - [ ] Validação manual final dos instaladores em Windows e publicação da release `v0.1.0`
+  - [ ] Validação manual final dos instaladores em Windows da versão `v0.1.1`
 - **Fase 1.5 — Distribuição, Idiomas e Atualizações**
   - [x] Pacote `.rpm`, manifesto Flatpak e lockfiles versionados para builds reproduzíveis
   - [x] Carregamento sob demanda de notas (`NoteSummary`) para acervos grandes
   - [x] Internacionalização completa (**pt-BR** e **English**) com detecção pelo sistema operacional
-  - [x] Auto-updater assinado (`tauri-plugin-updater`) integrado ao GitHub Releases
-  - [ ] Assinatura digital Authenticode dos pacotes Windows (ex.: SignPath Foundation)
+  - [x] Auto-updater (`tauri-plugin-updater`) integrado ao GitHub Releases com aviso discreto e controle em Configurações
+  - [x] Assinatura criptográfica dos pacotes de atualização (`minisign` / `.exe.sig`, `.msi.sig` e `.AppImage.sig`) automatizada no pipeline de release
+  - [ ] Assinatura digital Authenticode dos pacotes Windows para o SmartScreen (ex.: SignPath Foundation)
 - **Fase 2 — Backup em Nuvem (Google Drive)**
   - [ ] Autenticação OAuth desktop (PKCE, menor escopo necessário, sem segredos embutidos)
   - [ ] Backup versionado manual/agendado e estudo de sincronização entre múltiplos computadores

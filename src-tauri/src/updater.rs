@@ -98,9 +98,9 @@ pub async fn install(app: &AppHandle) -> std::result::Result<Value, String> {
     update
         .download_and_install(
             move |chunk_length, content_length| {
-                let total_so_far =
-                    downloaded_chunk.fetch_add(chunk_length as u64, Ordering::Relaxed)
-                        + chunk_length as u64;
+                let total_so_far = downloaded_chunk
+                    .fetch_add(chunk_length as u64, Ordering::Relaxed)
+                    + chunk_length as u64;
                 let _ = app_chunk.emit(
                     PROGRESS_EVENT,
                     UpdateProgress {
@@ -135,9 +135,7 @@ pub fn open_releases() -> std::result::Result<Value, String> {
         .spawn();
 
     #[cfg(target_os = "macos")]
-    let status = std::process::Command::new("open")
-        .arg(RELEASES_URL)
-        .spawn();
+    let status = std::process::Command::new("open").arg(RELEASES_URL).spawn();
 
     #[cfg(all(unix, not(target_os = "macos")))]
     let status = std::process::Command::new("xdg-open")

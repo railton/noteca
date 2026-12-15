@@ -16,5 +16,5 @@ O manifesto [app.noteca.desktop.yml](app.noteca.desktop.yml) usa o runtime `org.
 4. Opcionalmente gere um bundle `.flatpak` portátil:
    ```sh
    flatpak-builder --repo=build/flatpak-repo --force-clean build/flatpak-build flatpak/app.noteca.desktop.yml
-   flatpak build-bundle build/flatpak-repo build/linux/Noteca-0.1.0-x86_64.flatpak app.noteca.desktop
+   flatpak build-bundle build/flatpak-repo build/linux/Noteca-0.1.1-x86_64.flatpak app.noteca.desktop
    ```

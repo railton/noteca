@@ -356,7 +356,8 @@ fn record_version(tx: &Connection, note_id: &str, title: &str, body: &str, at: &
 }
 
 pub fn snapshot(db: &Connection) -> Result<Backup> {
-    let mut stmt = db.prepare("SELECT id,name,created,updated FROM projects ORDER BY created,rowid")?;
+    let mut stmt =
+        db.prepare("SELECT id,name,created,updated FROM projects ORDER BY created,rowid")?;
     let projects = stmt
         .query_map([], |r| {
             Ok(Project {
@@ -419,7 +420,8 @@ pub fn snapshot(db: &Connection) -> Result<Backup> {
 }
 
 pub fn load_workspace(db: &Connection) -> Result<WorkspaceLoad> {
-    let mut stmt = db.prepare("SELECT id,name,created,updated FROM projects ORDER BY created,rowid")?;
+    let mut stmt =
+        db.prepare("SELECT id,name,created,updated FROM projects ORDER BY created,rowid")?;
     let projects = stmt
         .query_map([], |r| {
             Ok(Project {
@@ -519,7 +521,10 @@ pub fn load_note(db: &Connection, id: &str) -> Result<Note> {
 
 fn prefs(db: &Connection, value: &Value) -> Result<()> {
     validate_preferences(value)?;
-    db.execute("INSERT OR REPLACE INTO preferences VALUES(1,?)", [value.to_string()])?;
+    db.execute(
+        "INSERT OR REPLACE INTO preferences VALUES(1,?)",
+        [value.to_string()],
+    )?;
     Ok(())
 }
 
@@ -562,7 +567,10 @@ pub fn restore(db: &mut Connection, backup: Backup) -> Result<()> {
         )?;
     }
     prefs(&tx, &backup.preferences)?;
-    tx.execute("INSERT INTO notes_fts(notes_fts,rank) VALUES('integrity-check',1)", [])?;
+    tx.execute(
+        "INSERT INTO notes_fts(notes_fts,rank) VALUES('integrity-check',1)",
+        [],
+    )?;
     tx.commit()?;
     Ok(())
 }
@@ -571,26 +579,77 @@ pub fn restore(db: &mut Connection, backup: Backup) -> Result<()> {
 #[serde(tag = "op", rename_all = "camelCase")]
 pub enum Action {
     Load,
-    Note { id: String },
-    Project { id: Option<String>, name: String },
-    DeleteProject { id: String, count: usize },
-    Create { project: String, title: String, body: String },
-    DeleteNote { id: String },
-    TrashNote { id: String },
-    RestoreNote { id: String },
+    Note {
+        id: String,
+    },
+    Project {
+        id: Option<String>,
+        name: String,
+    },
+    DeleteProject {
+        id: String,
+        count: usize,
+    },
+    Create {
+        project: String,
+        title: String,
+        body: String,
+    },
+    DeleteNote {
+        id: String,
+    },
+    TrashNote {
+        id: String,
+    },
+    RestoreNote {
+        id: String,
+    },
     EmptyTrash,
-    Favorite { id: String, favorite: bool },
-    Archive { id: String, archived: bool },
-    SetTags { id: String, tags: Vec<String> },
-    ListVersions { id: String },
-    GetVersion { id: String },
+    Favorite {
+        id: String,
+        favorite: bool,
+    },
+    Archive {
+        id: String,
+        archived: bool,
+    },
+    SetTags {
+        id: String,
+        tags: Vec<String>,
+    },
+    ListVersions {
+        id: String,
+    },
+    GetVersion {
+        id: String,
+    },
     #[serde(rename_all = "camelCase")]
-    RestoreVersion { note_id: String, version_id: String },
-    Move { id: String, project: String },
-    RenameNote { id: String, title: String, revision: i64 },
-    Write { id: String, title: String, body: String, revision: i64, draft: bool },
-    Preferences { value: Value },
-    Search { query: String },
+    RestoreVersion {
+        note_id: String,
+        version_id: String,
+    },
+    Move {
+        id: String,
+        project: String,
+    },
+    RenameNote {
+        id: String,
+        title: String,
+        revision: i64,
+    },
+    Write {
+        id: String,
+        title: String,
+        body: String,
+        revision: i64,
+        draft: bool,
+    },
+    Preferences {
+        value: Value,
+    },
+    Search {
+        query: String,
+    },
 }
 
 pub fn execute(db: &mut Connection, action: Action) -> Result<Value> {
@@ -629,7 +688,11 @@ pub fn execute(db: &mut Connection, action: Action) -> Result<Value> {
             tx.commit()?;
             1
         }
-        Action::Create { project, title, body } => {
+        Action::Create {
+            project,
+            title,
+            body,
+        } => {
             db.execute(
                 "INSERT INTO notes(id,project,title,body,created,updated) VALUES(?1,?2,?3,?4,?5,?5)",
                 params![key, project, title, body, time],
@@ -683,9 +746,11 @@ pub fn execute(db: &mut Connection, action: Action) -> Result<Value> {
         Action::SetTags { id, tags } => {
             let tx = db.transaction()?;
             let exists: Option<i64> = tx
-                .query_row("SELECT 1 FROM notes WHERE id=? AND deleted_at IS NULL", [&id], |r| {
-                    r.get(0)
-                })
+                .query_row(
+                    "SELECT 1 FROM notes WHERE id=? AND deleted_at IS NULL",
+                    [&id],
+                    |r| r.get(0),
+                )
                 .optional()?;
             check(exists.is_some())?;
             set_note_tags(&tx, &id, &tags)?;
@@ -730,7 +795,10 @@ pub fn execute(db: &mut Connection, action: Action) -> Result<Value> {
                 .ok_or(Error::Invalid)?;
             return Ok(serde_json::to_value(ver)?);
         }
-        Action::RestoreVersion { note_id, version_id } => {
+        Action::RestoreVersion {
+            note_id,
+            version_id,
+        } => {
             let tx = db.transaction()?;
             let current: Option<(String, String)> = tx
                 .query_row(
@@ -763,7 +831,11 @@ pub fn execute(db: &mut Connection, action: Action) -> Result<Value> {
             "UPDATE notes SET project=?,updated=? WHERE id=?",
             params![project, time, id],
         )?,
-        Action::RenameNote { id, title, revision } => {
+        Action::RenameNote {
+            id,
+            title,
+            revision,
+        } => {
             let title = if title.trim().is_empty() {
                 "Sem título"
             } else {
@@ -791,7 +863,13 @@ pub fn execute(db: &mut Connection, action: Action) -> Result<Value> {
             tx.commit()?;
             return Ok(json!(time));
         }
-        Action::Write { id, title, body, revision, draft } => {
+        Action::Write {
+            id,
+            title,
+            body,
+            revision,
+            draft,
+        } => {
             let title = if title.trim().is_empty() {
                 "Sem título"
             } else {
@@ -874,8 +952,12 @@ mod tests {
         let mut db = Connection::open(&path)?;
         init(&mut db)?;
         let p = act(&mut db, json!({"op":"project","name":" Trabalho "}));
-        let n = act(&mut db, json!({"op":"create","project":p,"title":"Nota","body":""}));
-        let write = json!({"op":"write","id":n,"title":"Nota","body":"Ação","draft":true,"revision":0});
+        let n = act(
+            &mut db,
+            json!({"op":"create","project":p,"title":"Nota","body":""}),
+        );
+        let write =
+            json!({"op":"write","id":n,"title":"Nota","body":"Ação","draft":true,"revision":0});
         act(&mut db, write.clone());
         drop(db);
         let mut db = Connection::open(path)?;
@@ -916,7 +998,10 @@ mod tests {
         init(&mut db)?;
         let p = act(&mut db, json!({"op":"project","name":"Docs"}));
         let body = "![Imagem colada](data:image/png;base64,AAAA) Resumo importante";
-        let n = act(&mut db, json!({"op":"create","project":p,"title":"Inicial","body":body}));
+        let n = act(
+            &mut db,
+            json!({"op":"create","project":p,"title":"Inicial","body":body}),
+        );
         let loaded = act(&mut db, json!({"op":"load"}));
         assert!(loaded["notes"][0].get("bodyMarkdown").is_none());
         let preview = loaded["notes"][0]["preview"].as_str().unwrap_or("");
@@ -924,13 +1009,22 @@ mod tests {
         assert!(preview.contains("Resumo importante"));
         let full = act(&mut db, json!({"op":"note","id":n}));
         assert_eq!(full["bodyMarkdown"], body);
-        act(&mut db, json!({"op":"renameNote","id":n,"title":"Renomeada","revision":0}));
+        act(
+            &mut db,
+            json!({"op":"renameNote","id":n,"title":"Renomeada","revision":0}),
+        );
         let renamed = act(&mut db, json!({"op":"note","id":n}));
         assert_eq!(renamed["title"], "Renomeada");
         assert_eq!(renamed["bodyMarkdown"], body);
         assert_eq!(renamed["revision"], 1);
-        act(&mut db, json!({"op":"preferences","value":{"language":"en"}}));
-        assert_eq!(act(&mut db, json!({"op":"load"}))["preferences"]["language"], "en");
+        act(
+            &mut db,
+            json!({"op":"preferences","value":{"language":"en"}}),
+        );
+        assert_eq!(
+            act(&mut db, json!({"op":"load"}))["preferences"]["language"],
+            "en"
+        );
         assert!(execute(
             &mut db,
             serde_json::from_value(json!({"op":"preferences","value":{"language":"xx"}}))?
@@ -944,26 +1038,44 @@ mod tests {
         let mut db = Connection::open_in_memory()?;
         init(&mut db)?;
         let p = act(&mut db, json!({"op":"project","name":"Pessoal"}));
-        let n = act(&mut db, json!({"op":"create","project":p,"title":"Diário","body":"Versão 1"}));
+        let n = act(
+            &mut db,
+            json!({"op":"create","project":p,"title":"Diário","body":"Versão 1"}),
+        );
 
         // Favorites & tags
         act(&mut db, json!({"op":"favorite","id":n,"favorite":true}));
-        act(&mut db, json!({"op":"setTags","id":n,"tags":["#Estudo","estudo","  Ideias  "]}));
+        act(
+            &mut db,
+            json!({"op":"setTags","id":n,"tags":["#Estudo","estudo","  Ideias  "]}),
+        );
         let loaded = act(&mut db, json!({"op":"load"}));
         assert_eq!(loaded["notes"][0]["favorite"], true);
         assert_eq!(loaded["notes"][0]["tags"], json!(["Estudo", "Ideias"]));
         assert_eq!(loaded["tags"].as_array().unwrap().len(), 2);
 
         // History on write + restore version
-        act(&mut db, json!({"op":"write","id":n,"title":"Diário","body":"Versão 2","revision":0,"draft":false}));
+        act(
+            &mut db,
+            json!({"op":"write","id":n,"title":"Diário","body":"Versão 2","revision":0,"draft":false}),
+        );
         let versions = act(&mut db, json!({"op":"listVersions","id":n}));
         assert_eq!(versions.as_array().unwrap().len(), 1);
         let v1_id = versions[0]["id"].as_str().unwrap().to_owned();
         let v1 = act(&mut db, json!({"op":"getVersion","id":v1_id}));
         assert_eq!(v1["bodyMarkdown"], "Versão 1");
-        let restored = act(&mut db, json!({"op":"restoreVersion","noteId":n,"versionId":v1_id}));
+        let restored = act(
+            &mut db,
+            json!({"op":"restoreVersion","noteId":n,"versionId":v1_id}),
+        );
         assert_eq!(restored["bodyMarkdown"], "Versão 1");
-        assert_eq!(act(&mut db, json!({"op":"listVersions","id":n})).as_array().unwrap().len(), 2);
+        assert_eq!(
+            act(&mut db, json!({"op":"listVersions","id":n}))
+                .as_array()
+                .unwrap()
+                .len(),
+            2
+        );
 
         // Archive & unarchive
         act(&mut db, json!({"op":"archive","id":n,"archived":true}));
@@ -973,9 +1085,18 @@ mod tests {
 
         // Trash hides from search & restores cleanly
         act(&mut db, json!({"op":"trashNote","id":n}));
-        assert!(act(&mut db, json!({"op":"search","query":"Versao"})).as_array().unwrap().is_empty());
+        assert!(act(&mut db, json!({"op":"search","query":"Versao"}))
+            .as_array()
+            .unwrap()
+            .is_empty());
         act(&mut db, json!({"op":"restoreNote","id":n}));
-        assert_eq!(act(&mut db, json!({"op":"search","query":"Versao"})).as_array().unwrap().len(), 1);
+        assert_eq!(
+            act(&mut db, json!({"op":"search","query":"Versao"}))
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
 
         // Backup v2 preserves tags, favorite & versions
         let bkp = snapshot(&db)?;
@@ -987,20 +1108,43 @@ mod tests {
         // Empty trash removes trashed notes & cleans orphan tags
         act(&mut db, json!({"op":"trashNote","id":n}));
         act(&mut db, json!({"op":"emptyTrash"}));
-        assert!(act(&mut db, json!({"op":"load"}))["notes"].as_array().unwrap().is_empty());
-        assert!(act(&mut db, json!({"op":"load"}))["tags"].as_array().unwrap().is_empty());
+        assert!(act(&mut db, json!({"op":"load"}))["notes"]
+            .as_array()
+            .unwrap()
+            .is_empty());
+        assert!(act(&mut db, json!({"op":"load"}))["tags"]
+            .as_array()
+            .unwrap()
+            .is_empty());
 
         // Restore v2 backup brings everything back
         restore(&mut db, bkp)?;
-        assert_eq!(act(&mut db, json!({"op":"note","id":n}))["tags"], json!(["Estudo", "Ideias"]));
-        assert_eq!(act(&mut db, json!({"op":"listVersions","id":n})).as_array().unwrap().len(), 2);
+        assert_eq!(
+            act(&mut db, json!({"op":"note","id":n}))["tags"],
+            json!(["Estudo", "Ideias"])
+        );
+        assert_eq!(
+            act(&mut db, json!({"op":"listVersions","id":n}))
+                .as_array()
+                .unwrap()
+                .len(),
+            2
+        );
 
         // Preferences feature flags validation
-        act(&mut db, json!({"op":"preferences","value":{"features":{"favorites":false,"trash":true}}}));
-        assert_eq!(act(&mut db, json!({"op":"load"}))["preferences"]["features"]["favorites"], false);
+        act(
+            &mut db,
+            json!({"op":"preferences","value":{"features":{"favorites":false,"trash":true}}}),
+        );
+        assert_eq!(
+            act(&mut db, json!({"op":"load"}))["preferences"]["features"]["favorites"],
+            false
+        );
         assert!(execute(
             &mut db,
-            serde_json::from_value(json!({"op":"preferences","value":{"features":{"unknown":true}}}))?
+            serde_json::from_value(
+                json!({"op":"preferences","value":{"features":{"unknown":true}}})
+            )?
         )
         .is_err());
         Ok(())

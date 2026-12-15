@@ -145,7 +145,10 @@ jobs:
             build/windows/*.msi
   release:
     needs: [linux, windows]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: >-
+      github.event_name == 'push' &&
+      (startsWith(github.ref, 'refs/tags/v') ||
+       (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'release: v0.1.1'))
     runs-on: ubuntu-22.04
     permissions:
       contents: write
@@ -161,18 +164,27 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="$(node -p 'require("./package.json").version')"
-          test "v${version}" = "$GITHUB_REF_NAME"
+          set -euo pipefail
+          tag="v${version}"
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            test "$tag" = "$GITHUB_REF_NAME"
+            target=(--verify-tag)
+          else
+            test "$(git log -1 --format=%s)" = "release: $tag"
+            existing="$(git ls-remote --tags origin "refs/tags/$tag")"
+            test -z "$existing"
+            target=(--target "$GITHUB_SHA")
+          fi
           cd pacotes
           sha256sum -c SHA256SUMS
-          sha256sum *.AppImage *.deb *.rpm *.exe *.msi > SHA256SUMS
-          files=(*.AppImage *.deb *.rpm *.exe *.msi SHA256SUMS)
-          if ls *.sig >/dev/null 2>&1; then
-            python3 "$GITHUB_WORKSPACE/scripts/generate-latest-json.py" \
-              --version "$version" \
-              --tag "$GITHUB_REF_NAME" \
-              --repo "$GITHUB_REPOSITORY" \
-              --dir "$PWD" \
-              --out "$PWD/latest.json"
-            files+=(*.sig latest.json)
-          fi
-          gh release create "$GITHUB_REF_NAME" "${files[@]}" --title "Noteca $GITHUB_REF_NAME" --verify-tag --generate-notes
+          base="Noteca-$version"
+          packages=("$base-x86_64.AppImage" "$base-amd64.deb" "$base-x86_64.rpm" "$base-x64-setup.exe" "$base-x64.msi")
+          signatures=("$base-x86_64.AppImage.sig" "$base-x64-setup.exe.sig" "$base-x64.msi.sig")
+          for file in "${packages[@]}" "${signatures[@]}"; do test -s "$file"; done
+          sha256sum "${packages[@]}" > SHA256SUMS
+          python3 "$GITHUB_WORKSPACE/scripts/generate-latest-json.py" \
+            --version "$version" --tag "$tag" --repo "$GITHUB_REPOSITORY" \
+            --dir "$PWD" --out "$PWD/latest.json"
+          gh release create "$tag" "${packages[@]}" "${signatures[@]}" SHA256SUMS latest.json \
+            --title "Noteca $tag" "${target[@]}" --generate-notes
+          gh release view "$tag" --json url,assets --jq '{url, files: [.assets[].name]}'

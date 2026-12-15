@@ -84,3 +84,9 @@ Adicionado suporte a colar (`Ctrl+V`) e arrastar imagens capturadas (PNG, JPEG, 
 - Adicionado `src/stores/updater.ts`, `src/features/updates/UpdateDialog.tsx`, botão discreto de atualização na barra superior (`App.tsx`) e preferência `checkUpdates` (padrão `true`) validada em SQLite.
 - Reorganizada e ampliada a janela de Configurações (`Dialog` `size="wide"`, 720px) em 4 seções claras (Aparência e idioma em 2 colunas, Recursos opcionais em grade de 3 colunas, Atualizações com versão instalada/toggle/checagem manual e Armazenamento local).
 - Atualizado `.github/workflows/desktop.yml` e criado `scripts/generate-latest-json.py` para assinar o AppImage fino e o NSIS e publicar `latest.json` nas releases com `TAURI_SIGNING_PRIVATE_KEY`. Coberto por `src-tauri/src/updater.rs`, `tests/updater.test.tsx`, `tests/e2e/desktop.spec.ts` e `tests/build-scripts.sh`.
+
+## Preparação da versão 0.1.1
+
+A execução da tag v0.1.0 falhou na verificação do rustfmt no Windows. Aplicadas as correções indicadas pelo runner e alinhada a validação Linux com `cargo fmt --check`. A publicação exige cinco pacotes, três assinaturas, manifesto e checksums. O fluxo de publicação está em DISTRIBUTION.md.
+
+Verificações locais realizadas com tests/sqlite.py, tests/build-scripts.sh, Prettier, análise sintática do Rust, YAML e Bash e git diff --check. Os testes de instalação e uso offline nos sistemas de destino permanecem pendentes.

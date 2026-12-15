@@ -26,6 +26,9 @@
     <category>TextEditor</category>
   </categories>
   <releases>
+    <release version="0.1.1" date="2026-12-15">
+      <description><p>Correções na validação e distribuição dos pacotes desktop.</p></description>
+    </release>
     <release version="0.1.0" date="2026-12-15">
       <description>
         <p>Primeira versão MVP desktop offline com projetos, notas, editor visual/Markdown, busca FTS5 e backup JSON.</p>
