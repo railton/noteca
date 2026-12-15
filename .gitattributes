@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.AppImage binary
+*.deb binary
+*.rpm binary
+*.exe binary
+*.msi binary
