@@ -1,0 +1,76 @@
+# Guia de Desenvolvimento e Contribuição
+
+Obrigado pelo interesse em contribuir ou compilar o **Noteca** localmente. Este guia reúne os comandos de build em container (recomendado, sem instalar toolchains no host) e de desenvolvimento nativo.
+
+---
+
+## 1. Build e verificação via Docker (recomendado)
+
+Com **Docker Engine** e o plugin **Docker Buildx** instalados, você pode executar toda a suíte de testes e gerar os instaladores de Linux e Windows a partir de uma máquina Linux `x86_64`:
+
+| Comando | Descrição | Saída |
+|---|---|---|
+| `./scripts/docker-build.sh check` | Executa toda a suíte de qualidade (SQLite, ESLint, Prettier, Vitest, build Vite/TS, `rustfmt`, Clippy, Cargo Test e Playwright E2E) | `artifacts/check/` |
+| `./scripts/docker-build.sh` | Compila os instaladores Linux e em seguida o instalador Windows de forma isolada | `build/linux/` e `build/windows/` |
+| `./scripts/docker-build-linux.sh` | Gera `AppImage` fino, `DEB`, `RPM` e `SHA256SUMS` | `build/linux/` |
+| `./scripts/docker-build-windows.sh` | Gera o instalador Windows `NSIS` (`.exe`) e `SHA256SUMS` | `build/windows/` |
+| `./scripts/test-appimage.sh` | Compila apenas o `AppImage` Linux e valida o checksum SHA-256 | `build/linux/` |
+| `sh tests/build-scripts.sh` | Testa planos Bake, coleta de pacotes, `AppRun`, manifesto Flatpak e `latest.json` | — |
+
+Para registrar o `AppImage` gerado no menu de aplicativos do seu desktop Linux (sem `sudo`):
+
+```sh
+./scripts/install-linux-launcher.sh
+```
+
+---
+
+## 2. Desenvolvimento nativo
+
+### Pré-requisitos
+- **Node.js 22.18+** (série 22), Corepack e **pnpm 10**
+- **Rust estável** (`rustup`, `cargo`, `rustfmt`, `clippy`)
+- **Dependências de sistema do Tauri 2**:
+  - **Ubuntu / Debian:**
+    ```sh
+    sudo apt update && sudo apt install -y \
+      libwebkit2gtk-4.1-dev build-essential curl wget file \
+      libxdo-dev libssl-dev libayatana-appindicator3-dev \
+      librsvg2-dev squashfs-tools rpm patchelf xdg-utils
+    ```
+  - **Windows x64:** Visual Studio Build Tools (C++ Desktop), Windows SDK, Rust toolchain MSVC e Microsoft Edge WebView2.
+
+### Executando em modo desenvolvimento
+
+```sh
+corepack enable
+pnpm install
+pnpm tauri dev
+```
+
+### Executando todas as verificações localmente
+
+```sh
+python3 tests/sqlite.py
+pnpm lint
+pnpm format:check
+pnpm typecheck
+pnpm test
+pnpm exec playwright install chromium
+pnpm test:e2e
+pnpm build
+cargo fmt --manifest-path src-tauri/Cargo.toml --check
+cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+cargo test --locked --manifest-path src-tauri/Cargo.toml
+```
+
+---
+
+## 3. Convenções do projeto
+
+- **Qualidade obrigatória:** alterações devem manter `ESLint`, `Prettier`, `tsc --noEmit`, `Clippy (-D warnings)` e todas as suítes `Vitest`, `Cargo Test` e `Playwright` verdes.
+- **Formato canônico:** o Markdown (GFM) é sempre a representação oficial da nota; nunca introduza elementos visuais que quebrem a conversão bidirecional sem fallback explícito.
+- **Privacidade:** não adicione telemetria, analytics, fontes externas remotas ou chamadas de rede para conteúdos de notas.
+- **Internacionalização:** todo texto visível na interface deve existir nos dicionários `pt-BR` e `en` em [`src/i18n/index.ts`](src/i18n/index.ts).
+- **Versionamento e releases:** ao atualizar a versão do aplicativo, mantenha o mesmo número em `package.json`, `src-tauri/Cargo.toml` e `src-tauri/tauri.conf.json`.
+- **Histórico Git:** escreva mensagens de commit claras e objetivas (ex.: `feat: ...`, `fix: ...`, `docs: ...`), sem mencionar assistentes ou modelos de IA em mensagens ou trailers de commit.

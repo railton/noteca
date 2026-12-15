@@ -1,19 +1,36 @@
-# Noteca
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="src/assets/brand/noteca-logo-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="src/assets/brand/noteca-logo-light.svg" />
+    <img alt="Noteca" src="src/assets/brand/noteca-logo-light.svg" width="180" />
+  </picture>
+</p>
 
-> *Suas ideias, em um só lugar.*
+<p align="center">
+  <strong>Suas ideias, em um só lugar.</strong><br />
+  Aplicativo desktop de anotações em Markdown organizadas por projetos — rápido, leve e 100% local.
+</p>
 
-Aplicativo desktop pessoal de anotações em Markdown organizadas por projeto, com interface em **português do Brasil (pt-BR)** e **inglês (en)**. Projetado para funcionar **100% offline** após a instalação, sem conta, sem servidor remoto e com persistência local em SQLite.
+<p align="center">
+  <a href="#instalação">Instalação</a> ·
+  <a href="#funcionalidades">Funcionalidades</a> ·
+  <a href="#atalhos-de-teclado">Atalhos</a> ·
+  <a href="#privacidade-e-dados-locais">Privacidade</a> ·
+  <a href="#roadmap">Roadmap</a> ·
+  <a href="CONTRIBUTING.md">Desenvolvimento</a> ·
+  <a href="docs/ARCHITECTURE.md">Arquitetura</a>
+</p>
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/noteca-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/noteca-light.png" />
-    <img alt="Interface principal do Noteca" src="docs/screenshots/noteca-dark.png" width="900" />
+    <img alt="Interface principal do Noteca" src="docs/screenshots/noteca-dark.png" width="920" />
   </picture>
 </p>
 
 <details>
-  <summary>Ver mais capturas (tema claro, tema escuro e tela de Configurações)</summary>
+  <summary>Ver mais capturas da interface (tema claro, tema escuro e tela de Configurações)</summary>
   <br />
   <p align="center">
     <strong>Tema claro</strong><br />
@@ -31,195 +48,121 @@ Aplicativo desktop pessoal de anotações em Markdown organizadas por projeto, c
 
 ---
 
-## Funcionalidades (MVP v0.1.0)
+## Visão geral
 
-- **Organização em três painéis:** projetos, lista de notas e editor com divisórias redimensionáveis (mouse e teclado) e adaptação para janelas estreitas.
-- **Gestão de projetos e notas:** criar, renomear, ordenar (última edição, criação ou título A–Z), mover notas entre projetos e excluir com confirmação.
-- **Editor duplo (Visual + Markdown puro):**
-  - Modo **Visual** com **Tiptap 3** (títulos H1–H6, negrito, itálico, tachado, listas, checklists, links sanitizados, citações, código inline, blocos de código, tabelas interativas e colagem/arraste de imagens capturadas da área de transferência).
-  - Modo **Markdown** com **CodeMirror 6** em fonte monoespaçada.
-  - Conversão validada via **Remark + GFM** mantendo Markdown como formato canônico e preservando o conteúdo ao alternar modos.
-- **Autossalvamento com proteção contra perda:** debounce local, controle de revisão, rascunhos de recuperação em caso de queda e aviso claro em falhas de gravação.
-- **Busca global instantânea (`Ctrl+K`):** pesquisa por título e conteúdo entre todos os projetos usando **SQLite FTS5** com tolerância a acentos e trechos destacados.
-- **Temas claro, escuro e sistema + idiomas (pt-BR e inglês):** troca imediata sem recarregar o documento, detecção automática do idioma do sistema operacional e preferências persistidas localmente.
-- **Organização avançada opcional (ativável/desativável em Configurações):** favoritos, tags por nota, recentes, arquivo, lixeira com recuperação e histórico local de versões — qualquer recurso pode ser ocultado dos menus e da barra lateral sem perder dados.
-- **Portabilidade local:** importar/exportar notas individuais em `.md` (UTF-8) e exportar/restaurar backup completo em JSON (v1/v2) com validação e restauração atômica.
-- **Atualizações assinadas no aplicativo:** consulta opcional (ativada por padrão e desabilitável em Configurações) ao manifesto assinado no GitHub Releases (`railton/noteca`), com aviso discreto, changelog e atualização direta em Windows NSIS e Linux AppImage (ou link para download em DEB/RPM/Flatpak).
+O **Noteca** é um caderno digital desktop para quem quer escrever e organizar notas técnicas ou pessoais sem depender de nuvem, cadastro ou aplicativos pesados. Todo o acervo fica gravado localmente no seu computador em uma base **SQLite**, com **Markdown (GFM)** como formato canônico e interface nativa em **português do Brasil** e **inglês**.
 
-> **Aviso de privacidade e segurança:** na versão 0.1.0, o banco local (`noteca.sqlite3`) e os backups JSON **não são criptografados**. Não armazene senhas ou credenciais reais até a entrega da fase de notas protegidas. Exporte backups regularmente.
+### Por que o Noteca?
+
+- **Local-first de verdade:** funciona integralmente offline após instalado. Sem login, sem telemetria e sem bloqueio de formato — suas notas continuam sendo Markdown padrão exportável a qualquer momento.
+- **Leve e instantâneo (~4 MB):** construído sobre **Rust + Tauri 2**, reutiliza o motor web nativo do sistema operacional em vez de embutir centenas de megabytes do Chromium/Electron.
+- **Complexidade sob seu controle:** recursos avançados como *Favoritos*, *Tags*, *Recentes*, *Arquivo*, *Lixeira* e *Histórico de versões* podem ser desativados individualmente nas Configurações, deixando a interface tão enxuta quanto você preferir.
 
 ---
 
-## Stack tecnológica
+## Funcionalidades
 
-| Camada | Tecnologias |
-|---|---|
-| **Desktop / Backend** | Tauri 2, Rust, `rusqlite` (SQLite embarcado com WAL, foreign keys e FTS5) |
-| **Frontend** | React 19, TypeScript (`strict`), Vite 7, Zustand, CSS Modules, Lucide React |
-| **Editores e Markdown** | Tiptap 3, CodeMirror 6, `unified` / `remark-parse` / `remark-stringify` / `remark-gfm` |
-| **Empacotamento** | Docker Buildx Bake, AppImage fino (`type2-runtime` + check de dependências no `AppRun`), DEB, RPM, Flatpak, NSIS (`embedBootstrapper`) e MSI |
-| **Qualidade e Testes** | ESLint, Prettier, Vitest, Testing Library, Playwright, `rustfmt`, Clippy, Cargo Test, Python `sqlite3` |
+### Escrita em modo duplo (Visual + Markdown)
+- **Editor Visual rico:** títulos `H1–H6`, negrito, itálico, tachado, listas, checklists interativas, citações, código inline, blocos de código, links sanitizados e tabelas com navegação por `Tab` / `Shift+Tab`.
+- **Colagem direta de imagens:** cole capturas da área de transferência (`Ctrl+V`) ou arraste arquivos PNG, JPEG, WebP e GIF diretamente na nota, com redimensionamento automático no cliente.
+- **Editor Markdown puro:** edição em fonte monoespaçada com **CodeMirror 6** e conversão bidirecional validada via **Remark + GFM**, preservando a fidelidade do documento ao alternar modos.
 
----
+### Organização adaptável
+- **Layout de três painéis:** navegação fluida entre projetos, lista de notas e editor, com divisórias redimensionáveis por mouse ou teclado e modo foco (`Ctrl+Shift+F`).
+- **Projetos e ordenação:** crie, renomeie e mova notas entre projetos, ordenando por última edição, data de criação ou ordem alfabética.
+- **Recursos opcionais (habilitáveis individualmente):** favoritos, etiquetas (`#tags`), notas recentes, arquivo, lixeira com restauração e histórico local de até **30 versões** por nota com visualização prévia.
 
-## Estrutura do repositório
-
-```text
-noteca/
-├── .github/workflows/       # Pipeline CI/CD (Linux, Windows nativo/cross e rascunho de release)
-├── docker/                  # Dockerfiles por plataforma (Linux e Windows cross) e coletor
-├── docs/                    # Documentação técnica viva do projeto
-│   ├── ARCHITECTURE.md      # Decisões de arquitetura local e build em container
-│   ├── DISTRIBUTION.md      # Empacotamento, validação e medições de tamanho
-│   └── IMPLEMENTATION_PLAN.md # Registro de etapas, validações e histórico técnico
-├── flatpak/                 # Manifesto Flatpak e metadados AppStream (org.gnome.Platform)
-├── scripts/                 # Scripts de build Docker, AppImage fino, teste e lançador Linux
-├── src/                     # Código-fonte do frontend React/TypeScript
-│   ├── assets/brand/        # Logos usados em runtime (claro/escuro)
-│   ├── components/          # Componentes reutilizáveis (diálogos, menus de ação)
-│   ├── features/            # Módulos por domínio (editor, notes, projects, search, settings)
-│   ├── repositories/        # Contratos IPC com o backend Tauri/Rust
-│   ├── stores/              # Estado global Zustand e fila de autossalvamento
-│   ├── themes/              # Tokens CSS, estilos base e layout responsivo
-│   └── types/               # Definições de tipos TypeScript
-├── src-tauri/               # Backend Rust, migrations SQLite, ícones e tauri.conf.json
-├── starter-kit/             # Materiais originais do starter kit (referência)
-│   ├── SPEC.md              # Especificação funcional do MVP e fases futuras
-│   ├── DESIGN.md            # Guia visual e diretrizes de interface
-│   ├── brand/               # Arquivos originais de marca (SVG/PNG)
-│   ├── mockups/             # Mockups conceituais (claro/escuro)
-│   └── tokens/              # Tokens de design originais (JSON/CSS)
-├── tests/                   # Testes unitários, componentes, SQLite, scripts e E2E Playwright
-├── Dockerfile               # Imagem base compartilhada (Debian 12 + Node 22 + pnpm + Rust)
-├── docker-bake.hcl          # Definição dos alvos de build e verificação
-└── package.json             # Dependências e scripts do frontend
-```
-
-Diretórios gerados localmente (`node_modules/`, `dist/`, `build/`, `artifacts/`, `src-tauri/target/`, relatórios de teste e bancos locais) estão listados no [.gitignore](.gitignore) e não devem ser versionados.
+### Busca, segurança contra perda e portabilidade
+- **Busca global instantânea (`Ctrl+K`):** pesquisa em tempo real por título e conteúdo em todos os projetos via **SQLite FTS5**, tolerante a acentos e com destaque de trechos.
+- **Autossalvamento resiliente:** gravação local automática com controle de revisão, rascunhos de recuperação em caso de fechamento inesperado e alerta explícito em falhas de disco.
+- **Importação, exportação e backup:** importe/exporte notas individuais em `.md` (UTF-8) e gere ou restaure backups completos em `.json` com validação transacional atômica.
+- **Idiomas e temas:** temas claro, escuro ou automático conforme o sistema, além de detecção automática de idioma (**pt-BR** / **English**) com troca imediata.
+- **Atualizações assinadas:** verificação opcional de novas releases publicadas no GitHub com validação criptográfica (`minisign`) e atualização direta pelo aplicativo.
 
 ---
 
-## Como gerar os instaladores (Docker)
+## Instalação
 
-Na raiz do projeto, com Docker Engine e plugin Buildx instalados:
+Baixe o pacote correspondente ao seu sistema na página de [**Releases**](https://github.com/railton/noteca/releases):
 
-| Comando | O que faz | Saída |
-|---|---|---|
-| `./scripts/docker-build.sh` | Compila Linux primeiro e depois Windows de forma independente | `build/linux/` e `build/windows/` |
-| `./scripts/docker-build-linux.sh` | Gera AppImage fino (~3,4 MiB), DEB (~3,0 MiB) e RPM (~3,0 MiB) + `SHA256SUMS` | `build/linux/` |
-| `./scripts/docker-build-windows.sh` | Gera instalador NSIS (~4,0 MiB) com ícone e bootstrapper do WebView2 | `build/windows/` |
-| `./scripts/test-appimage.sh` | Gera somente o AppImage Linux e valida o SHA-256 | `build/linux/` |
-| `./scripts/test-appimage.sh --from-linux` | Confere integridade do AppImage do último build Linux | `build/linux/` |
-| `./scripts/docker-build.sh check` | Roda toda a suíte: SQLite, lint, Prettier, Vitest, build, Rust e Playwright | `artifacts/check/` |
-| `sh tests/build-scripts.sh` | Valida planos Bake, coletor, checksums e checagem do `AppRun` | — |
+| Plataforma | Formato | Tamanho aprox. | Observações |
+|---|---|---|---|
+| **Windows 10 / 11 (x64)** | `.exe` (NSIS) / `.msi` | ~4,8 MB | Usa o WebView2 nativo do sistema (baixa automaticamente na instalação caso ausente). |
+| **Ubuntu / Debian (x64)** | `.deb` | ~3,9 MB | Instala dependências (`libwebkit2gtk-4.1-0`, `libgtk-3-0`) e atalho automaticamente. |
+| **Fedora / RHEL / openSUSE (x64)** | `.rpm` | ~3,9 MB | Integração nativa via `dnf` / `zypper` com bibliotecas do sistema. |
+| **Linux universal (x64)** | `.AppImage` | ~4,3 MB | Portátil; verifica dependências de WebKitGTK no `AppRun` antes de iniciar. |
+| **Linux Flatpak** | Manifesto Flatpak | — | Construção isolada sem permissão de rede em [`flatpak/`](flatpak/README.md). |
 
-### Dependências de runtime nos instaladores enxutos
-
-- **Linux:** nem o `.deb` nem o `.AppImage` embutem o motor WebKitGTK (~100 MiB). O `.deb` declara `libwebkit2gtk-4.1-0` e `libgtk-3-0` automaticamente; no `.AppImage`, o lançador `AppRun` verifica bibliotecas ausentes antes de abrir e exibe um aviso em pt-BR (diálogo gráfico e terminal) com o comando de instalação da distribuição.
-- **Ícone do AppImage no Linux:** após gerar o AppImage em `build/linux/`, execute `./scripts/install-linux-launcher.sh` (sem `sudo`) para registrar o atalho em `~/.local/share/applications/noteca.desktop`, o ícone em `hicolor` e o ícone personalizado do arquivo no Nautilus. O `.deb` já instala o lançador e os ícones no sistema.
-- **Windows:** o instalador usa `embedBootstrapper` do WebView2 (~1,8 MiB). No Windows 10 atualizado e Windows 11 o runtime já está presente; caso falte, o instalador baixa e instala o WebView2 automaticamente. Depois de instalado, o app opera 100% offline. Consulte [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md) para gerar variante com instalador offline completo.
+Cada release acompanha o arquivo `SHA256SUMS` para verificação de integridade (`sha256sum -c SHA256SUMS`).
 
 ---
 
-## Desenvolvimento nativo
-
-### Pré-requisitos
-- Node.js 22.18+ (série 22), Corepack e `pnpm` 10
-- Rust estável (`cargo`, `rustfmt`, `clippy`)
-- [Pré-requisitos do Tauri 2](https://v2.tauri.app/start/prerequisites/):
-  - **Ubuntu/Debian:** `sudo apt update && sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev squashfs-tools`
-  - **Windows x64:** Visual Studio Build Tools (C++ Desktop), Windows SDK, Rust MSVC e WebView2
-
-### Execução e verificações
-
-```sh
-corepack enable
-pnpm install
-pnpm tauri dev
-```
-
-Suíte completa de verificações:
-
-```sh
-python3 tests/sqlite.py
-pnpm lint
-pnpm format:check
-pnpm typecheck
-pnpm test
-pnpm exec playwright install chromium
-pnpm test:e2e
-pnpm build
-cargo fmt --manifest-path src-tauri/Cargo.toml --check
-cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
-cargo test --manifest-path src-tauri/Cargo.toml
-```
-
----
-
-## Atalhos de teclado e dados locais
+## Atalhos de teclado
 
 | Atalho | Ação |
 |---|---|
-| `Ctrl+K` | Abrir ou focar busca global |
-| `Ctrl+N` | Nova nota no projeto ativo |
-| `Ctrl+Shift+N` | Novo projeto |
+| `Ctrl+K` | Abrir busca global entre projetos |
+| `Ctrl+N` | Criar nova nota no projeto ativo |
+| `Ctrl+Shift+N` | Criar novo projeto |
 | `Ctrl+S` | Forçar salvamento imediato |
 | `Ctrl+Shift+M` | Alternar entre modo Visual e Markdown |
-| `Ctrl+Shift+F` | Expandir/recolher modo foco do editor |
-| `Ctrl+,` | Abrir configurações |
-| `Ctrl+B` / `Ctrl+I` | Negrito / Itálico no modo Visual |
+| `Ctrl+Shift+F` | Expandir ou recolher modo foco do editor |
+| `Ctrl+,` | Abrir Configurações |
+| `Ctrl+B` / `Ctrl+I` | Aplicar negrito / itálico no modo Visual |
 | `Enter` / `Tab` / `Shift+Tab` | Quebra de linha / avançar / voltar célula em tabelas |
 
-Os dados são gravados em `noteca.sqlite3` dentro do diretório local do aplicativo (`app.noteca.desktop`):
-- **Linux:** `~/.local/share/app.noteca.desktop/noteca.sqlite3`
-- **Windows:** `%LOCALAPPDATA%\app.noteca.desktop\noteca.sqlite3`
+---
+
+## Privacidade e dados locais
+
+- **Onde ficam seus dados:** tudo é armazenado localmente no arquivo `noteca.sqlite3`:
+  - **Linux:** `~/.local/share/app.noteca.desktop/noteca.sqlite3`
+  - **Windows:** `%LOCALAPPDATA%\app.noteca.desktop\noteca.sqlite3`
+- **Zero coleta de dados:** nenhum conteúdo de notas, nomes de projetos ou métricas de uso é enviado para servidores externos. A única requisição de rede opcional é a leitura anônima do manifesto assinado `latest.json` no GitHub Releases para avisar sobre novas versões — opção que pode ser desativada em **Configurações → Atualizações**.
+
+> **Aviso importante de segurança (`v0.1.0`):** nesta versão, a base SQLite local e os arquivos de backup JSON **ainda não são criptografados em repouso**. Evite guardar senhas, chaves privadas ou credenciais sensíveis até a entrega da **Fase 3 (Notas Protegidas)** e mantenha cópias regulares de backup.
 
 ---
 
 ## Roadmap
 
-### Fase 1 — MVP Desktop Offline (`v0.1.0` — atual)
-- [x] Estrutura de três painéis adaptativos com temas claro, escuro e sistema
-- [x] CRUD de projetos e notas com ordenação, movimentação e confirmação destrutiva
-- [x] Editor Visual (Tiptap 3) + Markdown puro (CodeMirror 6) com round-trip GFM e tabelas
-- [x] Persistência SQLite local (WAL + FTS5 sem acentos) e recuperação de rascunhos
-- [x] Importação/exportação `.md` e backup/restauração JSON v1 atômico
-- [x] Empacotamento enxuto (~3–4 MiB): AppImage fino com checagem de dependências, DEB e NSIS Windows com ícone e bootstrapper do WebView2
-- [ ] Validação manual final dos instaladores nativos em Windows (NSIS/MSI) e publicação da primeira release `v0.1.0`
-
-### Fase 1.5 — Distribuição e Polimento (`v0.2.x`)
-- [x] Adicionar empacotamento `.rpm` (~3,0 MiB) e manifesto **Flatpak** (`flatpak/app.noteca.desktop.yml`) para cobertura nativa em mais distribuições Linux
-- [x] Versionar `pnpm-lock.yaml` e `src-tauri/Cargo.lock` para builds reproduzíveis
-- [x] Carregamento sob demanda de notas (`NoteSummary` + prévia sem base64 na listagem; corpo completo carregado ao abrir a nota)
-- [x] Internacionalização (**pt-BR** e **inglês**): detecção automática do idioma do sistema operacional na primeira abertura e seletor de idioma na tela de Configurações
-- [x] Notificação e atualização pelo aplicativo (`tauri-plugin-updater`): verificação de versões assinadas via GitHub Releases (`railton/noteca`), aviso discreto no topo com diálogo de changelog/progresso, atualização direta em Windows NSIS e Linux AppImage (fallback para página de downloads em DEB/RPM/Flatpak) e toggle em Configurações (ativado por padrão)
-- [ ] Assinatura digital dos pacotes Windows (ex.: SignPath Foundation após publicação no GitHub) e automação completa de release por tag
-
-### Fase 2 — Backup Google
-- [ ] Fluxo OAuth com menor escopo suficiente (sem segredos embutidos no cliente)
-- [ ] Backup unidirecional manual e agendado com restauração versionada e recuperação de falhas
-- [ ] Avaliação futura de sincronização bidirecional com regras explícitas de conflito e exclusão
-
-### Fase 3 — Notas Protegidas
-- [ ] Modelo de ameaça e criptografia autenticada em repouso (banco e backups)
-- [ ] Gestão segura de chaves, bloqueio automático, ocultação de prévias e expiração de área de transferência
-
-### Fase 4 — Organização Avançada
-- [x] Tags/etiquetas, favoritos, notas recentes e arquivo (todos configuráveis individualmente em Configurações → Recursos opcionais)
-- [x] Histórico de versões por nota (até 30 snapshots locais com prévia e restauração) e lixeira com recuperação de exclusões (e esvaziar lixeira)
+- **Fase 1 — MVP Desktop Offline (`v0.1.0`)**
+  - [x] Interface de três painéis com temas claro, escuro e automático
+  - [x] CRUD de projetos e notas, editor duplo (Tiptap 3 + CodeMirror 6 / GFM), tabelas e colagem de imagens
+  - [x] Persistência SQLite local (WAL + FTS5 sem acentos), autossalvamento e recuperação de rascunhos
+  - [x] Importação/exportação `.md`, backup/restauração JSON atômica e instaladores enxutos (~4 MB)
+  - [ ] Validação manual final dos instaladores em Windows e publicação da release `v0.1.0`
+- **Fase 1.5 — Distribuição, Idiomas e Atualizações**
+  - [x] Pacote `.rpm`, manifesto Flatpak e lockfiles versionados para builds reproduzíveis
+  - [x] Carregamento sob demanda de notas (`NoteSummary`) para acervos grandes
+  - [x] Internacionalização completa (**pt-BR** e **English**) com detecção pelo sistema operacional
+  - [x] Auto-updater assinado (`tauri-plugin-updater`) integrado ao GitHub Releases
+  - [ ] Assinatura digital Authenticode dos pacotes Windows (ex.: SignPath Foundation)
+- **Fase 2 — Backup em Nuvem (Google Drive)**
+  - [ ] Autenticação OAuth desktop (PKCE, menor escopo necessário, sem segredos embutidos)
+  - [ ] Backup versionado manual/agendado e estudo de sincronização entre múltiplos computadores
+- **Fase 3 — Notas Protegidas**
+  - [ ] Criptografia autenticada em repouso para notas protegidas e backups
+  - [ ] Bloqueio automático por inatividade, ocultação de prévias e expiração da área de transferência
+- **Fase 4 — Organização Avançada Modular**
+  - [x] Favoritos, tags, recentes, arquivo, lixeira e histórico local de versões (30 snapshots/nota)
+  - [x] Controle individual em Configurações para ocultar qualquer recurso sem apagar dados
 
 ---
 
-## Documentação complementar
+## Desenvolvimento e documentação técnica
 
-- [Arquitetura local e build em container](docs/ARCHITECTURE.md)
-- [Distribuição, validação e medições de tamanho](docs/DISTRIBUTION.md)
-- [Plano e histórico de implementação](docs/IMPLEMENTATION_PLAN.md)
-- [Especificação funcional original (Starter Kit)](starter-kit/SPEC.md)
-- [Guia visual original (Starter Kit)](starter-kit/DESIGN.md)
+O Noteca é desenvolvido com **Tauri 2**, **Rust** (`rusqlite` + FTS5), **React 19**, **TypeScript (`strict`)** e **Vite**, com pipeline de compilação e testes reproduzível em containers **Docker Buildx Bake**.
+
+Para manter este README focado em quem usa o aplicativo, a documentação de engenharia está organizada em arquivos dedicados:
+
+- **[Guia de desenvolvimento e contribuição](CONTRIBUTING.md)** — pré-requisitos nativos, comandos Docker de build, execução da suíte de testes e padrões de código.
+- **[Arquitetura e estrutura do projeto](docs/ARCHITECTURE.md)** — stack tecnológica detalhada, árvore de diretórios, contratos IPC, modelo SQLite e decisões técnicas.
+- **[Distribuição e empacotamento](docs/DISTRIBUTION.md)** — geração de instaladores Linux/Windows, assinaturas do auto-updater e benchmarks de tamanho.
+- **[Histórico de implementação](docs/IMPLEMENTATION_PLAN.md)** — registro cronológico das entregas e validações.
 
 ---
 
 ## Licença
 
-Distribuído sob a licença **MIT**. Consulte [LICENSE.md](LICENSE.md) para mais detalhes.
+Distribuído sob a licença **MIT**. Consulte [LICENSE.md](LICENSE.md) para os termos completos.

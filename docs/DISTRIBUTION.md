@@ -48,8 +48,14 @@ Antes de publicar, instale cada formato no sistema de destino com perfil de test
 
 ### Após a otimização (`[profile.release]`, `embedBootstrapper` e AppImage fino)
 
-- Instalador NSIS Windows (`Noteca-0.1.0-x64-setup.exe`): **4.158.006 bytes (~3,97 MiB)** — redução de 98,6%. Usa `[profile.release]` (`strip = true`, `lto = true`, `codegen-units = 1`, `opt-level = "s"`, `panic = "abort"`) e `webviewInstallMode: "embedBootstrapper"`.
-- AppImage Linux (`Noteca-0.1.0-x86_64.AppImage`): **3.594.744 bytes (~3,43 MiB)** — redução de 96,5%. Empacotado por `scripts/pack-thin-appimage.sh` com `type2-runtime` fixado (tag `20251108`, verificado por SHA-256) e SquashFS zstd, sem embutir WebKitGTK/GTK. O `AppRun` checa dependências com `ldd` antes de abrir o binário e informa em pt-BR o comando de instalação por distribuição caso falte alguma biblioteca.
-- DEB Linux (`Noteca-0.1.0-amd64.deb`): **~2,97 MiB** — redução de 48%, usando as bibliotecas do sistema (`libwebkit2gtk-4.1-0`, `libgtk-3-0`).
-- RPM Linux (`Noteca-0.1.0-x86_64.rpm`): **~2,98 MiB** — usa as bibliotecas do sistema (`webkit2gtk4.1`, `gtk3`), cobrindo Fedora/openSUSE/RHEL.
+- Instalador NSIS Windows (`Noteca-0.1.0-x64-setup.exe`): **~4,71 MiB (4,8 MB, já incluindo `tauri-plugin-updater` + `rustls`; ~3,97 MiB sem updater)** — redução superior a 98%. Usa `[profile.release]` (`strip = true`, `lto = true`, `codegen-units = 1`, `opt-level = "s"`, `panic = "abort"`) e `webviewInstallMode: "embedBootstrapper"`.
+- AppImage Linux (`Noteca-0.1.0-x86_64.AppImage`): **~4,3 MB com `tauri-plugin-updater` (~3,43 MiB sem updater)** — redução superior a 95%. Empacotado por `scripts/pack-thin-appimage.sh` com `type2-runtime` fixado (tag `20251108`, verificado por SHA-256) e SquashFS zstd, sem embutir WebKitGTK/GTK. O `AppRun` checa dependências com `ldd` antes de abrir o binário e informa em pt-BR o comando de instalação por distribuição caso falte alguma biblioteca.
+- DEB Linux (`Noteca-0.1.0-amd64.deb`): **~3,9 MB com updater (~2,97 MiB sem updater)** — usa as bibliotecas do sistema (`libwebkit2gtk-4.1-0`, `libgtk-3-0`).
+- RPM Linux (`Noteca-0.1.0-x86_64.rpm`): **~3,9 MB com updater (~2,98 MiB sem updater)** — usa as bibliotecas do sistema (`webkit2gtk4.1`, `gtk3`), cobrindo Fedora/openSUSE/RHEL.
 - Flatpak (`flatpak/app.noteca.desktop.yml`): usa o runtime compartilhado `org.gnome.Platform` 47 sem permissão de rede (`--share=network` omitido).
+
+## Assinatura do Auto-updater (`latest.json`)
+
+- A chave pública minisign fica em `src-tauri/tauri.conf.json` (`plugins.updater.pubkey`), enquanto a chave privada permanece fora do repositório (`keys/noteca.key` localmente e secret `TAURI_SIGNING_PRIVATE_KEY` no GitHub Actions).
+- Builds locais e de PR mantêm `bundle.createUpdaterArtifacts: false` para não exigir a chave privada.
+- Em builds de release com `TAURI_SIGNING_PRIVATE_KEY` configurado, o workflow `.github/workflows/desktop.yml` assina o AppImage fino (`.AppImage.sig`) e o instalador NSIS (`.exe.sig`), executa `scripts/generate-latest-json.py` e anexa `latest.json` à release no GitHub.

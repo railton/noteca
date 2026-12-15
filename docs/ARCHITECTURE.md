@@ -1,13 +1,95 @@
-# Arquitetura local da Noteca
+# Arquitetura e Estrutura do Projeto
 
-React 19 com TypeScript estrito, Vite, Zustand, CSS Modules e Lucide React compõem a janela principal Tauri 2. Os componentes chamam um repositório TypeScript com contratos IPC. Rust valida entradas, abre diálogos e administra uma conexão serializada rusqlite com SQLite embarcado, WAL, chaves estrangeiras e FTS5. A base fica em app_local_data_dir. Migrações incrementam user_version dentro de transações.
+Este documento descreve a stack tecnológica, a organização de diretórios e as principais decisões arquiteturais do **Noteca**.
 
-UUIDs identificam projetos e notas. Datas em UTC. Título separado do Markdown. Revisões impedem escrita obsoleta. A listagem inicial carrega apenas resumos (`NoteSummary` com prévia curta sem payloads `data:image/...`), enquanto o corpo completo (`bodyMarkdown`) é carregado sob demanda ao abrir ou exportar uma nota; renomear pelo menu atualiza apenas o título (`renameNote`). A fila por nota grava rascunhos antes da consolidação e a abertura recupera rascunhos compatíveis. Alterações ainda em memória podem se perder numa queda. Backup JSON v1 sem criptografia, restauração transacional.
+---
 
-CodeMirror 6 edita a fonte. Remark com GFM converte a árvore para o esquema Tiptap 3. A extensão Markdown oficial estava em beta na avaliação. Verificar equivalência antes da edição visual e manter documentos incompatíveis na fonte. Sem execução de HTML ou recursos externos.
+## Stack tecnológica
 
-Vitest e Testing Library cobrem interface e conversão, Playwright usa IPC de teste isolado, Cargo Test usa SQLite real. Vite serve apenas desenvolvimento e testes. ESLint, Prettier, rustfmt e Clippy verificam qualidade. Pacotes via pnpm e Cargo.
+| Camada | Tecnologias | Papel na aplicação |
+|---|---|---|
+| **Runtime Desktop & Backend** | Tauri 2, Rust (edição 2021) | Janela nativa, isolamento de segurança (CSP restrita), diálogos de arquivos, instância única e comandos IPC |
+| **Persistência Local** | `rusqlite` (`bundled`), SQLite 3 | Armazenamento local em modo `WAL`, `foreign_keys = ON`, busca textual `FTS5` sem acentos e migrações transacionais (`user_version`) |
+| **Atualizações** | `tauri-plugin-updater` (minisign + `rustls`) | Verificação criptográfica do manifesto `latest.json` no GitHub Releases e instalação assistida |
+| **Frontend & Estado** | React 19, TypeScript (`strict`), Vite 7, Zustand | Interface reativa em três painéis, gerenciamento de estado do workspace, fila serial de autossalvamento e internacionalização (`pt-BR` / `en`) |
+| **Estilo & Ícones** | CSS Modules, Design Tokens CSS, Lucide React | Temas claro/escuro/sistema com superfícies sólidas e componentes acessíveis por teclado |
+| **Editores & Markdown** | Tiptap 3, CodeMirror 6, `unified` / `remark-parse` / `remark-stringify` / `remark-gfm` | Edição visual e em código-fonte mantendo Markdown GFM como formato canônico único |
+| **Build & Empacotamento** | Docker Buildx Bake, `cargo-xwin`, NSIS, SquashFS (`type2-runtime`), Flatpak | Compilação reproduzível Linux/Windows e geração de pacotes enxutos (~3,9–4,8 MB) |
+| **Qualidade & Testes** | ESLint, Prettier, Vitest, Testing Library, Playwright, `rustfmt`, Clippy, Cargo Test, Python `sqlite3` | Validação estática, testes unitários/componentes, testes de banco real e testes E2E |
 
-## Build em container
+---
 
-O Buildx Bake conecta uma base compartilhada Debian 12, Node 22, pnpm e Rust aos Dockerfiles especializados em Linux e Windows. O Linux compila o binário otimizado (`[profile.release]` com `strip`, `lto`, `opt-level = "s"` e `panic = "abort"`), gera o DEB via Tauri e empacota o AppImage fino via `scripts/pack-thin-appimage.sh` com `type2-runtime` fixado e checagem de bibliotecas no `AppRun`, usando WebKitGTK do sistema. A compilação cruzada usa cargo-xwin, LLVM e NSIS com `embedBootstrapper` do WebView2. O runner nativo Windows continua responsável pelo EXE e MSI de release. O runtime desktop independe de Docker. Os scripts seguem o fluxo do Daytona e mantêm os dois projetos independentes.
+## Estrutura do repositório
+
+```text
+noteca/
+├── .github/workflows/          # Pipeline CI/CD (Linux, Windows nativo/cross, assinatura e release)
+├── docker/                     # Dockerfiles especializados (Linux e Windows cross) e script coletor
+├── docs/                       # Documentação técnica e capturas da aplicação
+│   ├── screenshots/            # Capturas reais usadas no README (claro, escuro e configurações)
+│   ├── ARCHITECTURE.md         # Stack, estrutura do código e decisões arquiteturais
+│   ├── DISTRIBUTION.md         # Empacotamento, assinaturas do updater e medições de tamanho
+│   └── IMPLEMENTATION_PLAN.md  # Histórico técnico de entregas e validações
+├── flatpak/                    # Manifesto Flatpak e metadados AppStream (org.gnome.Platform)
+├── scripts/                    # Automação de build Docker, AppImage fino, lançador Linux e latest.json
+├── src/                        # Frontend React + TypeScript
+│   ├── assets/brand/           # Logotipos SVG utilizados em runtime (tema claro e escuro)
+│   ├── components/             # Componentes base acessíveis (Dialog, Actions)
+│   ├── features/               # Módulos organizados por domínio funcional
+│   │   ├── editor/             # Editor Visual (Tiptap), Markdown (CodeMirror), tabelas, imagens e histórico
+│   │   ├── notes/              # Item de listagem de notas com resumo, tags e favoritos
+│   │   ├── projects/           # Divisórias redimensionáveis por mouse e teclado
+│   │   ├── search/             # Busca global instantânea (Ctrl+K)
+│   │   ├── settings/           # Tela de Configurações (aparência, idioma, recursos, updates e backup)
+│   │   └── updates/            # Diálogo de atualização e progresso de download
+│   ├── i18n/                   # Dicionários pt-BR e English + detecção de idioma do SO
+│   ├── repositories/           # Camada de contratos IPC tipados para o backend Rust
+│   ├── stores/                 # Stores Zustand (workspace, fila de autossalvamento e updater)
+│   ├── themes/                 # Tokens CSS, estilos globais e layout responsivo dos painéis
+│   └── types/                  # Contratos TypeScript compartilhados na UI
+├── src-tauri/                  # Backend Rust e configuração Tauri 2
+│   ├── capabilities/           # Permissões mínimas da janela principal
+│   ├── icons/                  # Ícones multi-resolução (.png e .ico com 7 tamanhos)
+│   ├── migrations/             # Migrações SQL versionadas (001.sql, 002.sql)
+│   ├── src/
+│   │   ├── main.rs             # Inicialização Tauri, roteamento IPC, diálogos e clipboard Linux/GTK
+│   │   ├── database.rs         # Domínio SQLite, FTS5, histórico de versões, validação e backup v1/v2
+│   │   └── updater.rs          # Verificação, download com progresso e instalação de atualizações
+│   └── tauri.conf.json         # Configuração de janela, CSP, bundles e chave pública do updater
+├── starter-kit/                # Especificação original (SPEC.md, DESIGN.md, mockups e tokens base)
+├── tests/                      # Suítes Vitest, SQLite (Python), scripts de build e E2E (Playwright)
+├── CONTRIBUTING.md             # Guia de ambiente de desenvolvimento, builds e testes
+├── Dockerfile                  # Toolchain base compartilhado (Debian 12 + Node 22 + pnpm + Rust)
+├── docker-bake.hcl             # Orquestração dos alvos Buildx (base, check, linux, windows, appimage)
+└── package.json                # Manifesto e scripts do frontend
+```
+
+Diretórios gerados localmente (`node_modules/`, `dist/`, `build/`, `artifacts/`, `src-tauri/target/`, `keys/` e bancos `.sqlite3`) estão listados no [`.gitignore`](../.gitignore) e ficam fora do controle de versão e do contexto Docker.
+
+---
+
+## Fluxo de dados e persistência
+
+1. **Fronteira IPC única e tipada:** a interface React nunca acessa o sistema de arquivos diretamente. Todas as operações passam por `src/repositories/local.ts`, que invoca o comando Rust `request` com payloads validados via `serde`.
+2. **Carregamento sob demanda (`NoteSummary`):** ao abrir o aplicativo, `Action::Load` retorna apenas projetos, contagens de tags, preferências e metadados leves das notas (com prévia textual curta de até 280 caracteres, filtrando imagens `data:image/...`). O corpo completo (`bodyMarkdown`) só é lido do SQLite quando a nota é selecionada, editada ou exportada.
+3. **Fila serial de escrita e controle de revisão:** o store `workspace.ts` agenda rascunhos rápidos (`150 ms`) em `note_drafts` e consolida a gravação principal (`600 ms`) incrementando `revision` para impedir sobrescrita obsoleta. Na abertura de uma nota, rascunhos íntegros mais recentes são recuperados automaticamente.
+4. **Histórico de versões e organização modular:** cada gravação consolidada registra um snapshot em `note_versions` (mantendo até 30 versões por nota). Favoritos, tags, arquivo, lixeira e histórico residem na migração `002.sql`, podendo ser ocultados na UI via `preferences.features` sem remover nenhum dado persistido.
+5. **Busca textual sem acentos:** uma tabela virtual `FTS5` sincronizada com triggers (ou atualizada nas transações de escrita) indexa títulos e conteúdos normalizados sem diacríticos, excluindo notas movidas para a lixeira.
+6. **Backups atômicos:** a exportação gera um JSON versionado (`schemaVersion: 2`, retrocompatível na leitura com `v1`). A restauração valida todos os UUIDs, datas RFC 3339, referências entre projetos/notas/versões e preferências antes de substituir os dados dentro de uma única transação SQLite (com rollback integral em caso de erro).
+
+---
+
+## Fidelidade Markdown e segurança de conteúdo
+
+- **Markdown como fonte da verdade:** `CodeMirror 6` edita o texto bruto; `Remark` + `remark-gfm` convertem a AST Markdown para o documento `Tiptap 3` e vice-versa.
+- **Proteção de round-trip:** antes de habilitar a edição visual em uma nota, o conversor verifica se a estrutura é suportada sem perda; construções incompatíveis permanecem protegidas no modo Markdown com aviso claro ao usuário.
+- **CSP e sanitização:** HTML arbitrário não é executado, imagens externas remotas não são carregadas automaticamente (`img-src 'self' data:`) e links passam por validação de esquema seguro.
+
+---
+
+## Compilação isolada em container
+
+O `docker-bake.hcl` compartilha um estágio base (`Debian 12` + `Node 22` + `pnpm` + `Rust`) entre três finalidades independentes:
+- **`check`**: executa verificações de SQLite, ESLint, Prettier, Vitest, build TypeScript/Vite, `rustfmt`, Clippy (`-D warnings`), Cargo Test e Playwright E2E com Chromium headless.
+- **`linux`**: compila o binário com `[profile.release]` (`strip = true`, `lto = true`, `codegen-units = 1`, `opt-level = "s"`, `panic = "abort"`), gera `.deb` e `.rpm` via Tauri e monta o `.AppImage` fino via `scripts/pack-thin-appimage.sh` (sem embutir WebKitGTK, validando bibliotecas com `ldd` no `AppRun`).
+- **`windows`**: realiza compilação cruzada `x86_64-pc-windows-msvc` com `cargo-xwin` + LLVM e empacota o instalador NSIS com ícone multi-resolução e `embedBootstrapper` do WebView2. Na CI de release, o runner Windows nativo também gera o `.msi` e assina os artefatos do auto-updater.
