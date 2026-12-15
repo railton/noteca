@@ -6,7 +6,7 @@
   --pad: clamp(20px, 4cqw, 40px);
 }
 .header {
-  padding: 22px var(--pad) 16px;
+  padding: 18px var(--pad) 14px;
 }
 .titleInput {
   border: 0;
@@ -19,6 +19,7 @@
 }
 .toolbar,
 .footer,
+.lists,
 .extra {
   display: flex;
   align-items: center;
@@ -26,32 +27,111 @@
 .toolbar,
 .footer {
   border-block: 1px solid var(--nt-border);
-  padding: 7px var(--pad);
+  padding: 5px var(--pad);
   flex-wrap: wrap;
   gap: 2px;
 }
+.header button:not([aria-pressed="true"]),
+.toolbar > button:not([aria-pressed="true"]),
+.toolbar summary {
+  color: var(--nt-muted);
+}
+.toolbar {
+  background: var(--nt-surface);
+  flex-wrap: nowrap;
+}
 .toolbar select {
-  width: 78px;
+  width: 74px;
   margin-inline: 6px;
   border: 0;
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
 }
-.toolbar button {
+.toolbar select option {
+  background: var(--nt-panel);
+}
+.toolbar button,
+.toolbar summary {
+  min-width: 32px;
+  min-height: 32px;
   padding: 7px;
+}
+.toolbar :is(button, summary):hover:not(:disabled):not([aria-pressed="true"]) {
+  background: var(--nt-panel);
 }
 .toolbar details {
   margin-left: auto;
 }
+.lists::before,
+.extra::before {
+  content: "";
+  height: 18px;
+  width: 1px;
+  margin-inline: 6px;
+  background: var(--nt-border);
+}
 .footer {
   border-bottom: none;
   margin-top: auto;
-  padding-block: 10px;
+  padding-block: 8px;
   background: var(--nt-panel);
+  color: var(--nt-muted);
+}
+.modes {
+  display: inline-flex;
+  background: var(--nt-surface);
+  padding: 2px;
+  border: 1px solid var(--nt-border);
+  border-radius: var(--nt-radius-panel);
+}
+.modes button {
+  font-size: 13px;
+  min-height: 28px;
+  padding: 4px 10px;
+  gap: 6px;
+}
+.modes button:hover:not([aria-pressed="true"]) {
+  color: var(--nt-text);
+}
+.footer svg {
+  height: 16px;
+  width: 16px;
 }
 .footer small:first-of-type {
   margin-left: auto;
 }
 .footer small {
-  margin-inline: 6px;
+  margin-inline: 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.save,
+.location {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.save svg {
+  color: var(--nt-success);
+  stroke-width: 2.4;
+}
+.location {
+  max-width: 36%;
+  padding-right: 10px;
+  border-right: 1px solid var(--nt-border);
+}
+.location span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.location svg {
+  width: 15px;
+  height: 15px;
+}
+.metaRow small {
+  font-size: 12px;
 }
 .visual,
 .code {
@@ -73,13 +153,18 @@
 .visual :global(.tiptap p) {
   margin: 0.55em 0;
 }
+.visual :global(.tiptap li p) {
+  margin: 0.25em 0;
+}
 .visual h2 {
   font-size: 21px;
-  margin-top: 1.35em;
+  margin-top: 1.25em;
+  margin-bottom: 0.4em;
 }
 .visual ul,
 .visual ol {
   padding-left: 24px;
+  margin-block: 0.5em;
 }
 .visual ul[data-type="taskList"] {
   list-style: none;
@@ -152,24 +237,42 @@
 :global([data-theme="dark"]) .code :global(.cm-line span) {
   color: var(--nt-text);
 }
-@container (max-width:640px) {
+@container (max-width: 665px) {
   .extra {
     display: none;
   }
-  .footer small {
-    font-size: 12px;
+}
+@container (max-width: 550px) {
+  .footer {
+    padding-inline: 12px;
+  }
+  .footer small:first-of-type {
+    display: none;
+  }
+  .modes {
+    margin-right: auto;
   }
 }
-@container (max-width:520px) {
-  .footer {
+@container (max-width: 455px) {
+  .lists {
+    display: none;
+  }
+  .toolbar {
     padding-inline: 10px;
   }
-  .footer small:last-of-type {
-    order: 5;
-    width: 100%;
+  .modes button {
+    padding-inline: 6px;
+  }
+  .footer small {
+    margin-inline: 3px;
+  }
+  .header {
+    padding-inline: 14px;
+  }
+  .titleInput {
+    font-size: 22px;
   }
 }
-
 .dimensions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -180,7 +283,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.visual :is(td, th) p {
+.visual :global(.tiptap) :is(td, th) p {
   margin: 0;
   white-space: pre-wrap;
 }
@@ -278,10 +381,10 @@
   font-size: 12px;
   font-weight: 600;
   line-height: 1;
-  color: var(--nt-selected-text);
-  border: 1px solid var(--nt-accent);
+  color: var(--nt-muted);
+  border: 1px dashed var(--nt-border);
   border-radius: var(--nt-radius-control);
-  background: var(--nt-selected);
+  background: transparent;
 }
 
 .addTagBtn:hover {

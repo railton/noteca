@@ -1,6 +1,7 @@
 import { Editor, type JSONContent } from "@tiptap/core";
 import { expect, it } from "vitest";
 import { editorExtensions } from "../src/features/editor/extensions";
+import { insertPlainText } from "../src/features/editor/paste";
 import { source, visual } from "../src/features/editor/markdown";
 
 function table(rows = 3, cols = 2) {
@@ -158,3 +159,31 @@ it.each([
     }
   },
 );
+
+it.each(["um\r\ndois", "um\n\ndois", "a\tb", "um|dois"])(
+  "colagem %j",
+  (value) => {
+    const e = table();
+    try {
+      insertPlainText(e.view, value);
+      checkSaved(e);
+    } finally {
+      e.destroy();
+    }
+  },
+);
+
+it("alterna negrito e itálico na mesma célula", () => {
+  const e = table();
+  try {
+    e.commands.toggleBold();
+    e.view.dispatch(e.state.tr.insertText("A"));
+    e.commands.toggleItalic();
+    e.view.dispatch(e.state.tr.insertText("B"));
+    e.commands.toggleItalic();
+    e.view.dispatch(e.state.tr.insertText("C"));
+    checkSaved(e);
+  } finally {
+    e.destroy();
+  }
+});

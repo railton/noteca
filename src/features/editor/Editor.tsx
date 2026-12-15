@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EditorContent, useEditor, type Editor as Tip } from "@tiptap/react";
+import { insertPlainText } from "./paste";
 import { editorExtensions } from "./extensions";
 import { TableDialog } from "./TableDialog";
 import { HistoryDialog } from "./HistoryDialog";
@@ -24,6 +25,8 @@ import {
   Maximize2,
   Minimize2,
   Eye,
+  Check,
+  Folder,
   FileDown,
   MoreHorizontal,
   Star,
@@ -171,7 +174,8 @@ function Toolbar({ editor: e }: { editor: Tip }) {
         ))}
       </select>
       {buttons.slice(0, 3)}
-      <div className={styles.extra}>{buttons.slice(3)}</div>
+      <div className={styles.lists}>{buttons.slice(3, 6)}</div>
+      <div className={styles.extra}>{buttons.slice(6)}</div>
       <details>
         <summary aria-label={t.moreTools} title={t.moreTools}>
           <MoreHorizontal />
@@ -340,7 +344,7 @@ function Visual({
         }
         const text = event.clipboardData?.getData("text/plain");
         if (text) {
-          view.dispatch(view.state.tr.insertText(text));
+          insertPlainText(view, text);
           return true;
         }
         event.preventDefault();
@@ -451,7 +455,8 @@ export function Editor({
   toggle: () => void;
 }) {
   const { lang, t } = useI18n();
-  const { status, prefs, blocked } = useWorkspace();
+  const { status, prefs, blocked, projects } = useWorkspace();
+  const project = projects.find((p) => p.id === note.projectId);
   const features = resolveFeatures(prefs.features);
   const [retry, refresh] = useState(0);
   const [reason, setReason] = useState(false);
@@ -567,8 +572,19 @@ export function Editor({
           </button>
         </div>
         <div className={styles.metaRow}>
-          <small>
-            {t.editedAt(new Date(note.updatedAt).toLocaleString(lang))}
+          {project && (
+            <small className={styles.location} title={project.name}>
+              <Folder />
+              <span>{project.name}</span>
+            </small>
+          )}
+          <small title={new Date(note.updatedAt).toLocaleString(lang)}>
+            {t.editedAt(
+              new Date(note.updatedAt).toLocaleString(lang, {
+                dateStyle: "short",
+                timeStyle: "short",
+              }),
+            )}
           </small>
           {!trashed && features.tags && (
             <>
@@ -672,12 +688,14 @@ export function Editor({
         <HistoryDialog noteId={note.id} close={() => setHistoryOpen(false)} />
       )}
       <footer className={styles.footer}>
-        <button aria-pressed={!!doc} onClick={() => mode(true)}>
-          <Eye /> {t.visualMode}
-        </button>
-        <button aria-pressed={!doc} onClick={() => mode(false)}>
-          <Code /> {t.markdownMode}
-        </button>
+        <div className={styles.modes}>
+          <button aria-pressed={!!doc} onClick={() => mode(true)}>
+            <Eye /> {t.visualMode}
+          </button>
+          <button aria-pressed={!doc} onClick={() => mode(false)}>
+            <Code /> {t.markdownMode}
+          </button>
+        </div>
         <small>{t.wordCount(words)}</small>
         {blocked ? (
           <small>{t.pendingChange}</small>
@@ -686,7 +704,8 @@ export function Editor({
             {t.saveFailedRetry}
           </button>
         ) : (
-          <small role="status">
+          <small role="status" className={styles.save}>
+            {status === "saved" && <Check aria-hidden="true" />}
             {status === "saved" ? t.savedLocally : t.saving}
           </small>
         )}

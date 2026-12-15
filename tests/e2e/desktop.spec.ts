@@ -289,6 +289,20 @@ test("tabela visual com dimensões personalizadas, edição e salvamento", async
   await page.keyboard.insertText("Silva");
   await expect(editor.locator("td").first()).toContainText("Silva");
   await expect(editor.locator("td").first().locator("br")).toHaveCount(1);
+  const cell = editor.locator("td").nth(1);
+  await cell.click();
+  await editor.evaluate((element) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "Norte | Sul\r\n\r\nCentro");
+    element.dispatchEvent(
+      new ClipboardEvent("paste", {
+        clipboardData: data,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  });
+  await expect(cell.locator("br")).toHaveCount(2);
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(page.getByText("Salvo localmente")).toBeVisible();
   await page.getByRole("button", { name: "Markdown", exact: true }).click();
@@ -299,6 +313,9 @@ test("tabela visual com dimensões personalizadas, edição e salvamento", async
   await page.reload();
   await expect(editor.locator("tr")).toHaveCount(4);
   await expect(editor.locator("td").first()).toContainText("João");
+  await expect(cell.locator("br")).toHaveCount(2);
+  await expect(cell).toContainText("Norte | Sul");
+  await expect(cell).toContainText("Centro");
 });
 
 test("menu compacto, desfazer e refazer tabela", async ({ page }) => {
@@ -509,4 +526,68 @@ test("auto-updater: notificação discreta, diálogo de atualização e toggle e
   await autoCheck.click();
   await expect(autoCheck).not.toBeChecked();
   await page.getByRole("button", { name: "Fechar" }).click();
+});
+
+test("painéis com conteúdo, ferramentas e rodapé nos dois temas", async ({
+  page,
+}, info) => {
+  await page.evaluate(() => {
+    const projectNames = ["Produto", "Pessoal", "Estudos", "Trabalho"];
+    const projects = projectNames.map((name, i) => ({
+      name,
+      id: i ? String(i) : "p",
+    }));
+    const bodies = [
+      [
+        "Planejamento da semana",
+        "Pontos para a reunião de **produto**.\n\n## Prioridades\n\n- [x] Revisar as notas da reunião\n- [ ] Organizar a próxima entrega\n- [ ] Validar os instaladores\n\n## Cronograma\n\n| Dia | Atividade | Responsável |\n| --- | --- | --- |\n| Segunda | Planejamento | Equipe |\n| Quarta | Revisão | Design |\n| Sexta | Entrega | Produto |",
+      ],
+      ["Reunião de design", "Ajustes na hierarquia dos painéis e na leitura"],
+      ["Referências de pesquisa", "Entrevistas e notas do último ciclo"],
+      ["Checklist de publicação", "Conferir a versão e as assinaturas"],
+    ];
+    const notes = bodies.map(([title, bodyMarkdown], i) => ({
+      id: i ? String(i) : "n",
+      projectId: "p",
+      title,
+      bodyMarkdown,
+      revision: 0,
+      updatedAt: new Date(Date.now() - i * 86400000).toISOString(),
+    }));
+    sessionStorage.setItem("notes", JSON.stringify(notes));
+    sessionStorage.setItem("projects", JSON.stringify(projects));
+    sessionStorage.setItem(
+      "preferences",
+      JSON.stringify({ lastProjectId: "p", lastNoteId: "n" }),
+    );
+  });
+  for (const theme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    await expect(page.locator(".tiptap tr")).toHaveCount(4);
+    for (const width of [1440, 1024, 800, 680, 420]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const bar of [
+        page.locator("footer"),
+        page.getByRole("group", { name: "Formatação" }),
+      ]) {
+        await expect(bar).toBeVisible();
+        await expect
+          .poll(() =>
+            bar.evaluate(
+              (el, min) =>
+                el.clientWidth >= min && el.scrollWidth <= el.clientWidth,
+              width < 720 ? width : 480,
+            ),
+          )
+          .toBe(true);
+      }
+      if (width === 1440 || width === 420)
+        await page.screenshot({
+          path: info.outputPath("layout-" + theme + "-" + width + ".png"),
+        });
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
 });

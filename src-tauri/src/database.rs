@@ -946,6 +946,89 @@ mod tests {
     }
 
     #[test]
+    fn crash_recovery() -> Result<()> {
+        const CHILD: &str = "NOTECA_TEST_CRASH_DIR";
+        if let Some(folder) = std::env::var_os(CHILD) {
+            let mut db = Connection::open(std::path::PathBuf::from(folder).join("test.db"))?;
+            init(&mut db)?;
+            let p = act(&mut db, json!({"op":"project","name":"Teste"}));
+            let id = act(
+                &mut db,
+                json!({"op":"create","project":p,"title":"Original","body":""}),
+            );
+            act(
+                &mut db,
+                json!({"op":"write","id":id,"title":"Rascunho","body":"Revisão","draft":true,"revision":0}),
+            );
+            db.execute_batch("BEGIN IMMEDIATE; DELETE FROM projects;")?;
+            // Exit without dropping the connection, leaving the transaction uncommitted.
+            std::process::exit(42);
+        }
+        let folder = tempfile::tempdir()?;
+        let status = std::process::Command::new(std::env::current_exe()?)
+            .args(["--exact", "database::tests::crash_recovery"])
+            .env(CHILD, folder.path())
+            .status()?;
+        assert_eq!(status.code(), Some(42));
+        for _ in 0..2 {
+            let mut db = Connection::open(folder.path().join("test.db"))?;
+            init(&mut db)?;
+            let backup = snapshot(&db)?;
+            assert_eq!(backup.notes.len(), 1);
+            assert_eq!(backup.notes[0].title, "Rascunho");
+            assert_eq!(backup.notes[0].revision, 1);
+            let hits = act(&mut db, json!({"op":"search","query":"revisao"}));
+            assert_eq!(hits[0]["id"], backup.notes[0].id);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn large_backup_and_search() -> Result<()> {
+        let folder = tempfile::tempdir()?;
+        let mut db = Connection::open(folder.path().join("load.db"))?;
+        init(&mut db)?;
+        act(&mut db, json!({"op":"project","name":"Carga"}));
+        let mut backup = snapshot(&db)?;
+        let date = now();
+        for i in 0..10_000 {
+            backup.notes.push(Note {
+                id: Uuid::new_v4().to_string(),
+                project_id: backup.projects[0].id.clone(),
+                title: format!("Registro {i}"),
+                body_markdown: format!("Referência código{i}"),
+                created_at: date.clone(),
+                updated_at: date.clone(),
+                revision: 0,
+                favorite: false,
+                archived_at: None,
+                deleted_at: None,
+                tags: vec![],
+            });
+        }
+        let bytes = serde_json::to_vec(&backup)?;
+        assert!(serde_json::from_slice::<Backup>(&bytes[..bytes.len() - 1]).is_err());
+        let start = std::time::Instant::now();
+        restore(&mut db, serde_json::from_slice(&bytes)?)?;
+        let restored = start.elapsed();
+        let start = std::time::Instant::now();
+        assert_eq!(load_workspace(&db)?.notes.len(), 10_000);
+        let loaded = start.elapsed();
+        let start = std::time::Instant::now();
+        let hits = act(&mut db, json!({"op":"search","query":"codigo9999"}));
+        eprintln!(
+            "10k restore={restored:?} load={loaded:?} search={:?}",
+            start.elapsed()
+        );
+        assert_eq!(hits.as_array().unwrap().len(), 1);
+        assert_eq!(hits[0]["id"], backup.notes[9999].id);
+        backup.notes[9999].id = backup.notes[0].id.clone();
+        assert!(restore(&mut db, backup).is_err());
+        assert_eq!(snapshot(&db)?.notes.len(), 10_000);
+        Ok(())
+    }
+
+    #[test]
     fn recovery_search_and_restore() -> Result<()> {
         let folder = tempfile::tempdir()?;
         let path = folder.path().join("noteca.sqlite3");

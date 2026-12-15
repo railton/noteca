@@ -111,7 +111,8 @@ button.destructive {
   display: flex;
   align-items: center;
   border-left: 3px solid transparent;
-  padding-right: 6px;
+  padding-right: 14px;
+  position: relative;
 }
 .item:hover {
   background: var(--nt-surface);
@@ -133,11 +134,18 @@ button.destructive {
   background: none;
 }
 .item button:last-child:not(:first-child) {
+  position: absolute;
+  right: 6px;
   opacity: 0;
+  pointer-events: none;
 }
-.item:hover button,
-.item:focus-within button {
+.item:is(:hover, :focus-within, [data-active="true"])
+  button:last-child:not(:first-child) {
   opacity: 1;
+  pointer-events: auto;
+}
+.item:has(button + button):is(:hover, :focus-within, [data-active="true"]) {
+  padding-right: 40px;
 }
 .item span,
 .item small,
@@ -200,7 +208,12 @@ button.destructive {
   color: var(--nt-muted);
 }
 kbd {
-  font-size: 12px;
+  font-size: 11px;
+  font-weight: 550;
+  border: 1px solid var(--nt-border);
+  border-radius: 4px;
+  padding: 1px 6px;
+  background: var(--nt-panel);
 }
 details {
   position: relative;
@@ -300,12 +313,20 @@ dialog form .row {
     flex: 1;
     min-width: 0;
   }
-  .item button:last-child {
-    opacity: 1;
-  }
+
   .search .popup {
     position: fixed;
     top: 54px;
     width: 100%;
+  }
+}
+
+@media (hover: none), (max-width: 719px) {
+  .item:has(button + button) {
+    padding-right: 40px;
+  }
+  .item button:last-child:not(:first-child) {
+    opacity: 1;
+    pointer-events: auto;
   }
 }

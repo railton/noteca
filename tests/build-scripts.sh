@@ -3,9 +3,20 @@
 set -eu
 cd "$(dirname "$0")/.."
 root=$PWD
+python3 scripts/version.py
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
+mkdir -p version/scripts version/src-tauri
+cp "$root/scripts/version.py" version/scripts/
+cp "$root/package.json" version/
+cp "$root/src-tauri/Cargo.lock" "$root/src-tauri/Cargo.toml" "$root/src-tauri/tauri.conf.json" version/src-tauri/
+python3 version/scripts/version.py 1.2.3
+test "$(python3 version/scripts/version.py)" = 1.2.3
+if python3 version/scripts/version.py 1x2x3 2>/dev/null; then exit 1; fi
+cp "$root/src-tauri/Cargo.lock" version/src-tauri/
+if python3 version/scripts/version.py 2.0.0 2>/dev/null; then exit 1; fi
+test "$(node -p 'require("./version/package.json").version')" = 1.2.3
 "$root/scripts/docker-build.sh" --print > all.json
 "$root/scripts/docker-build-linux.sh" --print > linux.json
 "$root/scripts/docker-build-windows.sh" --print > windows.json

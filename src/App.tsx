@@ -22,7 +22,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import { Actions, type Modal } from "./components/Actions";
 import { UpdateDialog } from "./features/updates/UpdateDialog";
 
-import { NoteRow } from "./features/notes/Notes";
+import { NoteList } from "./features/notes/Notes";
 import { Editor } from "./features/editor/Editor";
 import { Divider } from "./features/projects/Divider";
 import { Search } from "./features/search/Search";
@@ -470,7 +470,12 @@ export function App() {
                   <>
                     <div className={css.noteHead}>
                       <div className="row">
-                        <h2>{viewTitle}</h2>
+                        <h2 title={viewTitle}>
+                          {activeView.kind === "project" && (
+                            <FolderOpen aria-hidden="true" />
+                          )}
+                          <span>{viewTitle}</span>
+                        </h2>
                         {activeView.kind === "project" && activeProject && (
                           <button
                             aria-label={t.projectOptions}
@@ -508,7 +513,7 @@ export function App() {
                           </button>
                         ) : null}
                         {activeView.kind !== "recents" && (
-                          <label className={css.sort}>
+                          <label className={css.sort} title={t.sortNotes}>
                             <ArrowDownUp />
                             <select
                               aria-label={t.sortNotes}
@@ -532,15 +537,13 @@ export function App() {
                       </div>
                     </div>
                     {!list.length && <p className="empty">{emptyMessage}</p>}
-                    {list.map((n) => (
-                      <NoteRow
-                        key={n.id}
-                        note={n}
-                        selected={current?.id === n.id}
-                        open={() => open(n)}
-                        menu={() => menu(n)}
-                      />
-                    ))}
+                    <NoteList
+                      key={JSON.stringify([activeView, prefs.noteSort])}
+                      notes={list}
+                      currentId={current?.id}
+                      open={open}
+                      menu={menu}
+                    />
                   </>
                 ) : (
                   <p className="empty">{t.selectProject}</p>

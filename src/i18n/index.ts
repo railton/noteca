@@ -24,6 +24,8 @@ const ptBR = {
   retry: "Tentar novamente",
   opening: "Abrindo…",
   untitled: "Sem título",
+  previousNotes: "Notas anteriores",
+  nextNotes: "Próximas notas",
   noContent: "Sem conteúdo",
   today: "Hoje",
   // Top bar & panels
@@ -230,6 +232,8 @@ const en: Messages = {
   retry: "Try again",
   opening: "Opening…",
   untitled: "Untitled",
+  previousNotes: "Previous notes",
+  nextNotes: "Next notes",
   noContent: "No content",
   today: "Today",
   // Top bar & panels

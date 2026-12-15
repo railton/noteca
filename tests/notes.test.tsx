@@ -1,6 +1,6 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 import { it, expect, vi } from "vitest";
-import { NoteRow } from "../src/features/notes/Notes";
+import { NoteList, NoteRow } from "../src/features/notes/Notes";
 import {
   edit,
   flush,
@@ -100,4 +100,22 @@ it("carrega apenas a nota ativa sob demanda e atualiza prévia sem base64", asyn
   expect(useWorkspace.getState().current?.bodyMarkdown).toBe(
     other.bodyMarkdown,
   );
+});
+
+it("limita a lista, navega e acompanha a seleção em dez mil notas", () => {
+  const notes = Array.from({ length: 10000 }, (_, index) => ({
+    ...summary,
+    id: String(index),
+    title: "Registro " + index,
+  }));
+  const props = { notes, open: vi.fn(), menu: vi.fn() };
+  const { rerender, container } = render(<NoteList {...props} currentId="0" />);
+  expect(container.querySelectorAll(".item")).toHaveLength(100);
+  fireEvent.click(screen.getByRole("button", { name: "Próximas notas" }));
+  fireEvent.click(screen.getByText("Registro 100"));
+  expect(props.open).toHaveBeenCalledWith(notes[100]);
+  rerender(<NoteList {...props} currentId="9999" />);
+  expect(screen.getByText("Registro 9999")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Notas anteriores" }));
+  expect(screen.getByText("Registro 9800")).toBeTruthy();
 });

@@ -1,5 +1,12 @@
-import { useMemo } from "react";
-import { FileText, MoreHorizontal, Star } from "lucide-react";
+import { useMemo, useState, useRef, useLayoutEffect } from "react";
+import styles from "../../themes/app.module.css";
+import {
+  ChevronLeft,
+  ChevronRight,
+  FileText,
+  MoreHorizontal,
+  Star,
+} from "lucide-react";
 import type { Language, NoteSummary } from "../../types";
 import { plain } from "../editor/markdown";
 import { resolveFeatures, useWorkspace } from "../../stores/workspace";
@@ -76,5 +83,70 @@ export function NoteRow({
         <MoreHorizontal />
       </button>
     </div>
+  );
+}
+
+const pageSize = 100;
+
+export function NoteList({
+  notes,
+  currentId,
+  open,
+  menu,
+}: {
+  notes: NoteSummary[];
+  currentId?: string;
+  open: (note: NoteSummary) => void;
+  menu: (note: NoteSummary) => void;
+}) {
+  const { t } = useI18n();
+  const pager = useRef<HTMLDivElement>(null);
+  const selectedIndex = notes.findIndex((note) => note.id === currentId);
+  const selectedPage = Math.floor(Math.max(0, selectedIndex) / pageSize);
+  const [page, setPage] = useState(selectedPage);
+  const lastPage = Math.max(0, Math.ceil(notes.length / pageSize) - 1);
+  const index = Math.min(page, lastPage);
+  const start = index * pageSize;
+  useLayoutEffect(() => {
+    setPage(selectedPage);
+  }, [currentId, selectedPage]);
+  useLayoutEffect(() => {
+    const panel = pager.current?.closest("section");
+    if (panel) panel.scrollTop = 0;
+  }, [index]);
+  return (
+    <>
+      {lastPage > 0 && (
+        <div ref={pager} className={styles.pager}>
+          <button
+            aria-label={t.previousNotes}
+            disabled={!index}
+            onClick={() => setPage(index - 1)}
+          >
+            <ChevronLeft />
+          </button>
+          <small aria-live="polite">
+            {start + 1}–{Math.min(start + pageSize, notes.length)} /{" "}
+            {notes.length}
+          </small>
+          <button
+            aria-label={t.nextNotes}
+            disabled={index === lastPage}
+            onClick={() => setPage(index + 1)}
+          >
+            <ChevronRight />
+          </button>
+        </div>
+      )}
+      {notes.slice(start, start + pageSize).map((note) => (
+        <NoteRow
+          key={note.id}
+          note={note}
+          selected={currentId === note.id}
+          open={() => open(note)}
+          menu={() => menu(note)}
+        />
+      ))}
+    </>
   );
 }

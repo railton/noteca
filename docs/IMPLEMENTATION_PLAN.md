@@ -90,3 +90,24 @@ Adicionado suporte a colar (`Ctrl+V`) e arrastar imagens capturadas (PNG, JPEG, 
 A execução da tag v0.1.0 falhou na verificação do rustfmt no Windows. Aplicadas as correções indicadas pelo runner e alinhada a validação Linux com `cargo fmt --check`. A publicação exige cinco pacotes, três assinaturas, manifesto e checksums. O fluxo de publicação está em DISTRIBUTION.md.
 
 Verificações locais realizadas com tests/sqlite.py, tests/build-scripts.sh, Prettier, análise sintática do Rust, YAML e Bash e git diff --check. Os testes de instalação e uso offline nos sistemas de destino permanecem pendentes.
+
+## 0.1.2 em desenvolvimento
+
+- [x] Versões alinhadas em package.json, tauri.conf.json e manifestos Rust por `scripts/version.py`. Somente tags explícitas vX.Y.Z publicam no GitHub.
+- [x] Corrigida a colagem no Visual em tabelas. As quebras de linha de Windows e Linux passam a nós hardBreak na mesma transação. Testes incluem texto formatado, barras verticais, linhas vazias, troca de modo e reabertura.
+- [x] Revisada a hierarquia dos painéis, o contexto do projeto no editor, a barra de ferramentas por largura e o rodapé com confirmação de gravação. Capturas atualizadas em docs/screenshots. Playwright verifica ambos os temas a 420, 680, 800, 1024 e 1440 px com dados sintéticos.
+- [x] Testada a recuperação de um rascunho em SQLite após saída abrupta de um subprocesso com transação aberta. A segunda abertura confirma que o rascunho não foi aplicado duas vezes. Testadas rejeição de JSON truncado, duplicidade de IDs e conservação da base.
+- [x] Limitada a montagem da lista a páginas de 100 notas após medir o custo de renderizar 10 mil linhas. A seleção acompanha a página e a busca permanece global.
+- [ ] Validar instalação e atualização da 0.1.1 para a candidata em máquinas de teste. Manter a versão pública até encerrar a validação.
+
+### Medição local
+
+Uma execução com 10 mil notas curtas sintéticas no container Linux, no perfil de teste Rust, levou 414 ms para desserializar e restaurar o backup, 25 ms para carregar resumos e 0,20 ms para buscar um termo exclusivo no FTS5. Para repetir, execute `cargo test --locked --manifest-path src-tauri/Cargo.toml large_backup_and_search -- --show-output`.
+
+Em experimento separado no Chrome com Vite e IPC de teste, a recarga até exibir o editor passou de 2914 para 204 ms e a árvore de elementos passou de 170326 para 2034. O intervalo da edição à indicação de salvamento passou de 4494 para 975 ms, incluindo debounce. São amostras locais de uma execução por configuração. O IPC de teste usa armazenamento de sessão. O tempo de gravação no SQLite real pode diferir.
+
+### Validação da candidata
+
+Container Linux aprovado em ESLint, Prettier, TypeScript, build Vite, 74 testes Vitest, rustfmt, Clippy, oito testes Cargo e oito cenários Playwright. Testes de SQLite e scripts de distribuição aprovados. O Vite alerta sobre o tamanho do JavaScript principal (cerca de 1,53 MB minificado).
+
+AppImage, DEB e RPM gerados em `build/linux/0.1.2/` e NSIS cruzado em `build/windows/0.1.2/`, com SHA-256 conferidos. Para reaproveitar o estágio de dependências do Bake, foi usado o contexto base da v0.1.0, com os mesmos lockfile pnpm e dependências. Os estágios de compilação e testes receberam os fontes e manifestos da 0.1.2. Conferidas a extração do AppImage e as dependências dinâmicas no host Linux. A candidata local não está assinada para atualização.

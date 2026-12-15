@@ -51,7 +51,7 @@
   background: var(--nt-sidebar);
 }
 .projects > :global(.row) {
-  padding: 18px 14px 14px 20px;
+  padding: 12px 12px 6px 18px;
 }
 .projects > :global(.primary) {
   margin: 10px 18px;
@@ -67,26 +67,58 @@
   border-top: 1px solid var(--nt-border);
 }
 .tagsGroup h2 {
-  padding: 8px 20px 6px;
+  padding: 10px 18px 6px;
 }
-.noteMeta {
+.projects h2 {
+  color: var(--nt-muted);
+  font-size: 12px;
+  letter-spacing: 0.065em;
+  text-transform: uppercase;
+  font-weight: 650;
+}
+.projects :global(.item) button:first-child {
+  padding-block: 9px;
+  gap: 10px;
+}
+.projects :global(.item) small {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.projects :global(.item):not([data-active="true"]) svg {
+  color: var(--nt-muted);
+}
+.noteHead h2 {
   display: flex;
+  gap: 10px;
   align-items: center;
-  gap: 6px;
+  min-width: 0;
 }
-.starActive {
-  color: var(--nt-accent);
-  flex: none;
+.noteHead h2 svg {
+  color: var(--nt-selected-text);
+  width: 21px;
+  height: 21px;
+}
+.noteHead h2 span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.noteHead > small {
+  display: block;
+  margin-top: -2px;
+}
+.noteHead:has(h2 svg) > small {
+  padding-left: 31px;
 }
 .noteHead {
-  padding: 18px 16px 16px;
+  padding: 14px 16px 16px;
   position: sticky;
   top: 0;
   z-index: 1;
   background: var(--nt-panel);
 }
 .noteHead > :last-child {
-  margin-top: 16px;
+  margin-top: 12px;
 }
 .noteHead button:first-child {
   margin-right: auto;
@@ -96,6 +128,21 @@
 }
 .notes :global(.item) button:first-child {
   align-items: flex-start;
+  gap: 10px;
+}
+.notes :global(.item) strong {
+  margin-bottom: 2px;
+}
+.notes :global(.item)[data-active="true"] button:first-child > svg {
+  color: var(--nt-selected-text);
+}
+.notes :global(.item)[data-active="true"] small {
+  color: var(--nt-muted);
+}
+.notes :global(.item) strong svg {
+  width: 13px;
+  height: 13px;
+  fill: currentColor;
 }
 .notes :global(.item) button:first-child svg {
   margin-top: 2px;
@@ -111,6 +158,10 @@
   width: 34px;
   height: 34px;
   position: relative;
+}
+.sort:hover {
+  background: var(--nt-surface);
+  border-radius: var(--nt-radius-control);
 }
 .sort select {
   position: absolute;
@@ -157,4 +208,12 @@
   .top img {
     width: 88px;
   }
+}
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 12px;
+  border-top: 1px solid var(--nt-border);
+  font-variant-numeric: tabular-nums;
 }

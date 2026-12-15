@@ -126,6 +126,16 @@ Cada release acompanha o arquivo `SHA256SUMS` para verificação de integridade 
 
 ## Roadmap
 
+### 0.1.2 em desenvolvimento
+
+- Painéis com títulos e prévias mais legíveis, identificação do projeto no editor e ferramentas agrupadas por função.
+- Seletor Visual/Markdown compacto e confirmação de gravação no rodapé.
+- Colagem de várias linhas em células preservando quebras, linhas vazias e o caractere `|`.
+- Listagem em páginas de 100 notas nos projetos maiores, com busca sobre o acervo completo.
+- Testes de recuperação após interrupção e restauração de acervos com 10 mil notas.
+
+### Fases do produto
+
 - **Fase 1 — MVP Desktop Offline (`v0.1.1`)**
   - [x] Interface de três painéis com temas claro, escuro e automático
   - [x] CRUD de projetos e notas, editor duplo (Tiptap 3 + CodeMirror 6 / GFM), tabelas e colagem de imagens
