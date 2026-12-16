@@ -146,7 +146,7 @@ As sete cópias automáticas mais recentes ficam na subpasta `backups` ao lado d
 
 ## Roadmap
 
-### 0.1.4 candidata local
+### 0.1.4
 
 - Selecione uma imagem no Visual e arraste horizontalmente para ajustar a largura entre 10% e 100%. Os botões de tamanhos predefinidos continuam disponíveis.
 - Arraste a borda de uma coluna para mudar sua largura. O Markdown guarda essas medidas em um comentário antes da tabela. Remover o comentário devolve as larguras automáticas.

@@ -49,8 +49,13 @@ if (Test-Path "$nsisDir/noteca.exe") { throw 'O NSIS manteve o executável.' }
 Write-Host 'Testando MSI'
 Invoke-Installer msiexec.exe "/i `"$base.msi`" /qn /norestart"
 try {
-    Test-NotecaWindow "$msiDir/noteca.exe"
+    # O MSI pode recuperar o diretório usado antes pelo NSIS. Consulte o
+    # valor que o próprio pacote grava em HKLM após a instalação por máquina.
+    $installDir = Get-ItemPropertyValue -LiteralPath 'HKLM:\Software\noteca\Noteca' -Name InstallDir
+    $msiExecutable = Join-Path $installDir 'noteca.exe'
+    Write-Host "Executável instalado pelo MSI em $msiExecutable"
+    Test-NotecaWindow (Resolve-Path -LiteralPath $msiExecutable).Path
 } finally {
     Invoke-Installer msiexec.exe "/x `"$base.msi`" /qn /norestart"
 }
-if (Test-Path "$msiDir/noteca.exe") { throw 'O MSI manteve o executável.' }
+if (Test-Path -LiteralPath $msiExecutable) { throw 'O MSI manteve o executável.' }
