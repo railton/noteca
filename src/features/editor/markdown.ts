@@ -59,7 +59,8 @@ function tree(text: string) {
 }
 export const plain = (text: string) =>
   tree(text)
-    .children.map((n) => toString(n))
+    .children.filter((n) => n.type !== "html" || !columnMarker.test(n.value))
+    .map((n) => toString(n))
     .join(" ");
 export const allowed = (url: string) =>
   /^(https?:\/\/|mailto:)[^\s<>]+$/i.test(url);
@@ -112,9 +113,37 @@ const unsupported = (): never => {
   );
 };
 type Marks = NonNullable<JSONContent["marks"]>;
+const columnMarker = /^<!-- noteca-columns:([0-9]+(?:,[0-9]+)*) -->$/;
 function convert(n: Nodes, marks: Marks = []): JSONContent[] {
-  const children = (m = marks) =>
-    "children" in n ? n.children.flatMap((c) => convert(c, m)) : [];
+  const children = (m = marks) => {
+    if (!("children" in n)) return [];
+    let widths: number[] | undefined;
+    return n.children.flatMap((child, index) => {
+      if (child.type === "html" && n.children[index + 1]?.type === "table") {
+        const match = columnMarker.exec(child.value);
+        if (!match) return unsupported();
+        widths = match[1].split(",").map(Number);
+        return [];
+      }
+      const result = convert(child, m);
+      if (widths) {
+        const columns = widths;
+        const rows = result[0].content;
+        if (
+          !rows ||
+          rows[0]?.content?.length !== columns.length ||
+          columns.some((w) => w !== 0 && (w < 96 || w > 100000))
+        )
+          return unsupported();
+        for (const row of rows)
+          row.content?.forEach((cell, i) => {
+            if (columns[i]) cell.attrs = { colwidth: [columns[i]] };
+          });
+        widths = undefined;
+      }
+      return result;
+    });
+  };
   const block = (
     type: string,
     attrs?: JSONContent["attrs"],
@@ -152,7 +181,7 @@ function convert(n: Nodes, marks: Marks = []): JSONContent[] {
       return children([...marks, { type: "link", attrs: { href: n.url } }]);
     case "image":
       if (marks.length || !allowedImage(n.url)) return unsupported();
-      if (n.title && !/^noteca-width=(25|50|75|100)%$/.test(n.title))
+      if (n.title && !/^noteca-width=([1-9][0-9]|100)%$/.test(n.title))
         return unsupported();
       return [
         {
@@ -243,7 +272,30 @@ interface Branch {
   [key: string]: unknown;
 }
 function back(n: JSONContent): Branch {
-  const children = (n.content ?? []).map(back);
+  const children = (n.content ?? []).flatMap((child): Branch[] => {
+    const node = back(child);
+    if (child.type === "table") {
+      const widths = child.content?.[0]?.content?.map(
+        (c) => c.attrs?.colwidth?.[0] ?? 0,
+      );
+      if (widths?.some(Boolean)) {
+        if (
+          widths.some(
+            (w) => !Number.isInteger(w) || (w !== 0 && (w < 96 || w > 100000)),
+          )
+        )
+          return unsupported();
+        return [
+          {
+            type: "html",
+            value: "<!-- noteca-columns:" + widths.join(",") + " -->",
+          },
+          node,
+        ];
+      }
+    }
+    return [node];
+  });
   // Empty visual paragraphs at block boundaries have no Markdown equivalent.
   if (n.type === "doc")
     return {

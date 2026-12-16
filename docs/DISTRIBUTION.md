@@ -61,3 +61,9 @@ Antes de publicar, instale cada formato no sistema de destino com perfil de test
 - A chave pública minisign fica em `src-tauri/tauri.conf.json` (`plugins.updater.pubkey`), enquanto a chave privada permanece fora do repositório (`keys/noteca.key` localmente e secret `TAURI_SIGNING_PRIVATE_KEY` no GitHub Actions).
 - Builds locais e de PR mantêm `bundle.createUpdaterArtifacts: false` para não exigir a chave privada.
 - Em builds de release com `TAURI_SIGNING_PRIVATE_KEY` configurado, o workflow `.github/workflows/desktop.yml` assina o AppImage fino (`.AppImage.sig`) e os instaladores NSIS (`.exe.sig`) e MSI (`.msi.sig`), executa `scripts/generate-latest-json.py` e anexa `latest.json` à release no GitHub.
+
+## Verificação de instalação no Windows
+
+Em pushes e execuções manuais, o job Windows executa `scripts/test-windows-install.ps1` na VM descartável do GitHub depois da coleta. O teste instala o NSIS e depois o MSI, abre a janela, solicita fechamento normal, desinstala e verifica a remoção do executável em cada ciclo. O teste é exclusivo do runner hospedado e ainda precisa da primeira execução nativa para a 0.1.4. A inspeção manual deve cobrir também atalhos, abertura após reiniciar, impressão, dicionários e preservação das notas.
+
+A assinatura de atualização Tauri protege a entrega ao atualizador. Para Authenticode, avaliar um certificado de assinatura de código ou serviço gerenciado, com acesso restrito à publicação. Assinar o executável e os instaladores antes de produzir as assinaturas de atualização e os hashes. Verificar a cadeia de confiança e o carimbo de tempo em Windows com [SignTool](https://learn.microsoft.com/en-us/windows/win32/seccrypto/signtool) e seguir a [configuração oficial do Tauri](https://v2.tauri.app/distribute/sign/windows/). A 0.1.4 local não usa Authenticode.

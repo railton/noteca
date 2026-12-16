@@ -104,3 +104,11 @@ A impressão usa um documento temporário construído a partir do esquema restri
 A ordem dos projetos é uma preferência de IDs únicos. A importação seleciona arquivos pelo diálogo nativo, lê todos antes da escrita e cria o conjunto em uma única transação SQLite. O frontend reaproveita o mesmo tratamento do título Markdown para cada arquivo.
 
 O temporizador de backup é local ao processo e aguarda o salvamento. Rust consulta o intervalo validado no SQLite e a hora de modificação das cópias no diretório privado de dados. Grava JSON em um arquivo temporário no mesmo diretório, sincroniza e publica sem sobrescrita. A rotação só ocorre após a nova gravação e considera arquivos regulares com o padrão reservado. Nenhum caminho de destino é fornecido pelo frontend.
+
+## Editor na 0.1.4
+
+O modo Markdown carrega o CodeMirror com React.lazy de um arquivo local empacotado. A busca compartilha apenas o tipo da instância. Cada editor mantém em memória as posições de seleção e rolagem por nota e modo, com limite conjunto de 200 entradas. O histórico de posições não inclui texto nem vai para o backup.
+
+O redimensionamento usa o recurso de colunas do [Tiptap Table](https://tiptap.dev/docs/editor/extensions/nodes/table). A extensão GFM da Noteca usa o comentário `<!-- noteca-columns:192,0 -->` imediatamente antes da tabela para registrar larguras em pixels. Zero indica dimensionamento automático. Metadados inválidos ou inconsistentes preservam o texto no modo fonte. Nas imagens o título opcional `noteca-width=37%` controla a apresentação sem recodificar os dados.
+
+A colagem reconstrói uma lista restrita de elementos em DOM separado e testa a serialização antes de aceitar a transação. Não transfere estilos, scripts ou atributos de evento para o editor. Planilhas tabuladas retangulares com pelo menos duas linhas e duas colunas têm limite de 5 mil células para conversão automática. A alternativa é colar o texto. A integração não importa arquivos proprietários do Office.

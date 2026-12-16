@@ -13,7 +13,23 @@ const cellKeys = Extension.create({
   addKeyboardShortcuts() {
     const lineBreak = () =>
       this.editor.isActive("table") && this.editor.commands.setHardBreak();
-    return { Enter: lineBreak, "Shift-Enter": lineBreak };
+    return {
+      Enter: lineBreak,
+      "Shift-Enter": lineBreak,
+      Tab: () => {
+        if (!this.editor.isActive("codeBlock")) return false;
+        const { state, view } = this.editor;
+        const { from, to, $from, $to } = state.selection;
+        if (!$from.sameParent($to)) return false;
+        const text = state.doc.textBetween(from, to);
+        view.dispatch(
+          state.tr.insertText("  " + text.replace(/\n/g, "\n  "), from, to),
+        );
+        return true;
+      },
+      "Mod-Enter": () =>
+        this.editor.isActive("codeBlock") && this.editor.commands.exitCode(),
+    };
   },
 });
 
@@ -84,7 +100,7 @@ export const editorExtensions = [
   TaskList,
   TaskItem.configure({ nested: true }),
   TableKit.configure({
-    table: { cellMinWidth: 96, renderWrapper: true },
+    table: { resizable: true, cellMinWidth: 96, renderWrapper: true },
     tableCell: false,
     tableHeader: false,
   }),

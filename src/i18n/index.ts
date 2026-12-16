@@ -13,6 +13,9 @@ export function resolveLanguage(pref: Prefs["language"] | undefined): Language {
 }
 
 const ptBR = {
+  dragImage: "Arraste a imagem selecionada para ajustar",
+  codeHint: "Tab para indentar · Ctrl+Enter para sair",
+  codeLanguage: "Linguagem do código",
   editorFont: "Fonte do editor visual",
   fontSize: "Tamanho do texto",
   sans: "Sistema",
@@ -257,6 +260,9 @@ const ptBR = {
 export type Messages = typeof ptBR;
 
 const en: Messages = {
+  dragImage: "Drag the selected image to resize",
+  codeHint: "Tab to indent · Ctrl+Enter to exit",
+  codeLanguage: "Code language",
   editorFont: "Visual editor font",
   fontSize: "Text size",
   sans: "System",

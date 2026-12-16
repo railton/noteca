@@ -1,7 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import { closeHistory } from "@tiptap/pm/history";
-import { EditorView } from "@codemirror/view";
+import type { EditorView } from "@codemirror/view";
 
 export type Target = Editor | EditorView;
 type Match = { from: number; to: number };
@@ -19,7 +19,7 @@ export function findMatches(target: Target, query: string): Match[] {
       matches.push({ from, to: from + match[0].length });
     }
   }
-  if (target instanceof EditorView) scan(target.state.doc.toString(), 0);
+  if (!("commands" in target)) scan(target.state.doc.toString(), 0);
   else {
     // Adjacent text nodes may differ in formatting. Never match across cells or atoms.
     let text = "",
@@ -39,7 +39,7 @@ export function findMatches(target: Target, query: string): Match[] {
 }
 
 export function selectMatch(target: Target, { from, to }: Match) {
-  if (target instanceof EditorView) {
+  if (!("commands" in target)) {
     target.dispatch({
       selection: { anchor: from, head: to },
       scrollIntoView: true,
@@ -59,7 +59,7 @@ export function replaceMatches(
   value: string,
 ) {
   if (!matches.length) return;
-  if (target instanceof EditorView) {
+  if (!("commands" in target)) {
     target.dispatch({
       changes: matches.map(({ from, to }) => ({ from, to, insert: value })),
       userEvent: "input.replace",

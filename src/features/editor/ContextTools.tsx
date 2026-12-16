@@ -1,3 +1,4 @@
+import { ImageSize } from "./ImageSize";
 import { useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { useI18n } from "../../i18n/useI18n";
@@ -94,24 +95,46 @@ export function ContextTools({ editor }: { editor: Editor }) {
   }, [point]);
   return (
     <>
-      {editor.isActive("image") && (
+      {editor.isActive("image") && <ImageSize editor={editor} />}
+      {editor.isActive("codeBlock") && (
         <div className={styles.resize}>
-          <span>{t.imageWidth}</span>
-          {[null, "25%", "50%", "75%", "100%"].map((width) => (
-            <button
-              key={width ?? "none"}
-              aria-pressed={editor.getAttributes("image").width === width}
-              onClick={() =>
+          <label>
+            {t.codeLanguage}
+            <select
+              value={editor.getAttributes("codeBlock").language ?? ""}
+              onChange={(e) =>
                 editor
                   .chain()
                   .focus()
-                  .updateAttributes("image", { width })
+                  .updateAttributes("codeBlock", {
+                    language: e.target.value || null,
+                  })
                   .run()
               }
             >
-              {width ?? t.originalSize}
-            </button>
-          ))}
+              <option value="">{t.textNormal}</option>
+              {Array.from(
+                new Set([
+                  "bash",
+                  "css",
+                  "html",
+                  "javascript",
+                  "json",
+                  "python",
+                  "rust",
+                  "sql",
+                  "typescript",
+                  "yaml",
+                  editor.getAttributes("codeBlock").language as string,
+                ]),
+              )
+                .filter(Boolean)
+                .map((name) => (
+                  <option key={name}>{name}</option>
+                ))}
+            </select>
+          </label>
+          <small>{t.codeHint}</small>
         </div>
       )}
       {point && (
@@ -120,6 +143,22 @@ export function ContextTools({ editor }: { editor: Editor }) {
           className={"popup " + styles.context}
           style={point}
           onKeyDown={(e) => {
+            if (["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) {
+              e.preventDefault();
+              const items = Array.from(
+                e.currentTarget.querySelectorAll<HTMLButtonElement>(
+                  "button:enabled",
+                ),
+              );
+              const i = items.indexOf(e.target as HTMLButtonElement);
+              const next =
+                e.key === "Home"
+                  ? 0
+                  : e.key === "End"
+                    ? items.length - 1
+                    : i + (e.key === "ArrowDown" ? 1 : -1);
+              items[(next + items.length) % items.length]?.focus();
+            }
             if (e.key === "Escape") {
               e.stopPropagation();
               setPoint(undefined);
@@ -138,7 +177,7 @@ export function ContextTools({ editor }: { editor: Editor }) {
           <button
             onClick={() => window.dispatchEvent(new Event("noteca-find"))}
           >
-            {t.findNote}
+            {t.findNote} <kbd>Ctrl+H</kbd>
           </button>
           {editor.isActive("table") ? (
             <TableTools editor={editor} />

@@ -627,3 +627,66 @@
     margin-top: 0;
   }
 }
+.visual :is(td, th) {
+  position: relative;
+}
+.visual :global(.column-resize-handle) {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -2px;
+  width: 4px;
+  background: var(--nt-focus);
+  pointer-events: none;
+}
+.visual :global(.resize-cursor),
+.visual img[src]:global(.ProseMirror-selectednode) {
+  cursor: ew-resize;
+}
+.visual img[src]:global(.ProseMirror-selectednode) {
+  touch-action: none;
+}
+.visual pre {
+  tab-size: 2;
+  line-height: 1.55;
+  border: 1px solid var(--nt-border);
+  border-radius: var(--nt-radius-control);
+}
+.visual pre code {
+  padding: 0;
+}
+.resize label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.resize small,
+.context kbd {
+  margin-left: auto;
+  color: var(--nt-muted);
+  font: 12px/1.5 var(--nt-font-ui);
+}
+.context button:focus-visible {
+  background: var(--nt-selected);
+  color: var(--nt-selected-text);
+}
+.editor[data-expanded="true"] {
+  --pad: clamp(24px, 5cqw, 56px);
+}
+.editor[data-expanded="true"] :is(.header, .toolbar, .footer, .resize, .find) {
+  padding-inline: max(
+    var(--pad),
+    calc((100% - var(--nt-editor-max-content)) / 2)
+  );
+}
+.editor[data-expanded="true"] .visual :global(.tiptap) {
+  margin-inline: auto;
+}
+.editor[data-expanded="true"] .code :global(.cm-editor) {
+  max-width: 960px;
+  margin: auto;
+}
+.toolbar svg {
+  width: 17px;
+  height: 17px;
+}

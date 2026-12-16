@@ -1,0 +1,56 @@
+# Apenas para a VM descartável do GitHub Actions.
+$ErrorActionPreference = 'Stop'
+if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows') {
+    throw 'Execute apenas em um runner Windows hospedado pelo GitHub.'
+}
+
+function Invoke-Installer([string]$File, [string]$Arguments) {
+    $process = Start-Process -FilePath $File -ArgumentList $Arguments -PassThru -Wait
+    if ($process.ExitCode -ne 0) {
+        throw "Falha ao executar $File (código $($process.ExitCode))."
+    }
+}
+
+function Test-NotecaWindow([string]$Executable) {
+    $app = Start-Process -FilePath $Executable -PassThru
+    try {
+        for ($i = 0; $i -lt 60; $i++) {
+            Start-Sleep -Milliseconds 500
+            $app.Refresh()
+            if ($app.HasExited) { throw 'O aplicativo encerrou durante a abertura.' }
+            if ($app.MainWindowHandle -ne 0 -and $app.MainWindowTitle -like '*Noteca*') {
+                if (-not $app.CloseMainWindow() -or -not $app.WaitForExit(15000)) {
+                    throw 'Falha ao fechar a janela.'
+                }
+                return
+            }
+        }
+        throw 'A janela da Noteca não apareceu em 30 segundos.'
+    } finally {
+        if (-not $app.HasExited) { $app.Kill() }
+    }
+}
+
+$version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+$base = Join-Path $PWD "build/windows/Noteca-$version-x64"
+$nsisDir = Join-Path $env:RUNNER_TEMP 'Noteca-NSIS'
+$msiDir = Join-Path $env:ProgramFiles 'Noteca'
+if ((Test-Path $nsisDir) -or (Test-Path $msiDir)) { throw 'Instalação prévia detectada.' }
+
+Write-Host 'Testando NSIS'
+Invoke-Installer "$base-setup.exe" "/S /D=$nsisDir"
+try {
+    Test-NotecaWindow "$nsisDir/noteca.exe"
+} finally {
+    Invoke-Installer "$nsisDir/uninstall.exe" '/S'
+}
+if (Test-Path "$nsisDir/noteca.exe") { throw 'O NSIS manteve o executável.' }
+
+Write-Host 'Testando MSI'
+Invoke-Installer msiexec.exe "/i `"$base.msi`" /qn /norestart"
+try {
+    Test-NotecaWindow "$msiDir/noteca.exe"
+} finally {
+    Invoke-Installer msiexec.exe "/x `"$base.msi`" /qn /norestart"
+}
+if (Test-Path "$msiDir/noteca.exe") { throw 'O MSI manteve o executável.' }

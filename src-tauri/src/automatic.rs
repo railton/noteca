@@ -61,6 +61,39 @@ pub fn check(db: &Connection, directory: &Path, now: DateTime<Utc>) -> Result<Va
 mod tests {
     use super::*;
     #[test]
+    fn restore_scheduled_copy_into_clean_database() -> Result<()> {
+        let mut db = Connection::open_in_memory()?;
+        database::init(&mut db)?;
+        let project = database::execute(
+            &mut db,
+            serde_json::from_value(json!({"op":"project","name":"Projeto"}))?,
+        )?;
+        database::execute(
+            &mut db,
+            serde_json::from_value(json!({
+                "op":"create","project":project,"title":"Teste","body":"**conteúdo**"
+            }))?,
+        )?;
+        db.execute(
+            "INSERT INTO preferences VALUES(1,?)",
+            [r#"{"backupHours":6}"#],
+        )?;
+        let directory = tempfile::tempdir()?;
+        check(&db, directory.path(), Utc::now())?;
+        let path = fs::read_dir(directory.path())?.next().unwrap()?.path();
+        let mut clean = Connection::open_in_memory()?;
+        database::init(&mut clean)?;
+        database::restore(&mut clean, serde_json::from_slice(&fs::read(path)?)?)?;
+        let restored = serde_json::to_value(database::snapshot(&clean)?)?;
+        let original = serde_json::to_value(database::snapshot(&db)?)?;
+        for field in ["projects", "notes", "preferences"] {
+            assert_eq!(original[field], restored[field]);
+        }
+        assert_eq!(restored["notes"][0]["bodyMarkdown"], "**conteúdo**");
+        Ok(())
+    }
+
+    #[test]
     fn rotation_and_disabled_schedule() -> Result<()> {
         let mut db = Connection::open_in_memory()?;
         database::init(&mut db)?;

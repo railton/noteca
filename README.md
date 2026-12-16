@@ -146,13 +146,21 @@ As sete cópias automáticas mais recentes ficam na subpasta `backups` ao lado d
 
 ## Roadmap
 
-### 0.1.3 candidata
+### 0.1.4 candidata local
+
+- Selecione uma imagem no Visual e arraste horizontalmente para ajustar a largura entre 10% e 100%. Os botões de tamanhos predefinidos continuam disponíveis.
+- Arraste a borda de uma coluna para mudar sua largura. O Markdown guarda essas medidas em um comentário antes da tabela. Remover o comentário devolve as larguras automáticas.
+- Cole uma faixa retangular de planilha fora de uma tabela para criar outra tabela. A primeira linha vira cabeçalho. A colagem de texto formatado preserva estilos básicos e links com protocolos permitidos.
+- Em um bloco de código, escolha a linguagem, use Tab para indentar e Ctrl+Enter para sair.
+- Ao voltar a uma nota na mesma sessão, o aplicativo retoma a posição por modo de edição. O modo expandido centraliza o texto. Use as setas no menu contextual e Esc para sair.
+
+### 0.1.3 publicada
 
 - Busca e substituição, menu contextual, ferramentas de tabela e dimensionamento das imagens.
 - Personalização do editor, ortografia do sistema e impressão em PDF.
 - Backup local agendado, importação em lote, duplicação de notas e ordenação manual de projetos.
 
-### 0.1.2 candidata
+### 0.1.2 incluída na 0.1.3
 
 - Painéis com títulos e prévias mais legíveis, identificação do projeto no editor e ferramentas agrupadas por função.
 - Seletor Visual/Markdown compacto e confirmação de gravação no rodapé.
@@ -167,7 +175,7 @@ As sete cópias automáticas mais recentes ficam na subpasta `backups` ao lado d
   - [x] CRUD de projetos e notas, editor duplo (Tiptap 3 + CodeMirror 6 / GFM), tabelas e colagem de imagens
   - [x] Persistência SQLite local (WAL + FTS5 sem acentos), autossalvamento e recuperação de rascunhos
   - [x] Importação/exportação `.md`, backup/restauração JSON atômica e instaladores enxutos (~4 MB)
-  - [ ] Validação manual final dos instaladores em Windows da versão `v0.1.1`
+  - [ ] Validação manual final dos instaladores em Windows da versão `v0.1.3`
 - **Fase 1.5 — Distribuição, Idiomas e Atualizações**
   - [x] Pacote `.rpm`, manifesto Flatpak e lockfiles versionados para builds reproduzíveis
   - [x] Carregamento sob demanda de notas (`NoteSummary`) para acervos grandes

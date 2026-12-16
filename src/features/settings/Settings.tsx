@@ -81,6 +81,15 @@ export function Settings({ close }: { close: () => void }) {
               value={prefs.language}
               onChange={(language) => prefer({ language })}
             />
+          </div>
+        </section>
+        <section className={styles.section}>
+          <div className={styles.sectionHead}>
+            <h3>
+              {t.visualMode} / {t.markdownMode}
+            </h3>
+          </div>
+          <div className={styles.twoCol}>
             <label>
               {t.editorFont}
               <select

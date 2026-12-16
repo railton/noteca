@@ -125,3 +125,22 @@ Etapas 1 a 3 concluídas localmente. ESLint, Prettier, TypeScript, build Vite, r
 AppImage, DEB e RPM em `build/linux/0.1.3/` e NSIS em `build/windows/0.1.3/`, com SHA-256 conferidos. O Docker reutilizou o estágio de dependências da 0.1.0 com o mesmo lockfile pnpm e compilou os fontes e manifestos da 0.1.3. Em container sem rede, o AppImage extraído abriu com perfil temporário e o agendamento gerou um backup JSON válido.
 
 Antes da publicação, testar instalação e execução no Windows nativo, gerar MSI, validar o diálogo de impressão e os dicionários nos dois sistemas, instalar DEB e RPM nas distribuições de destino e assinar os artefatos de atualização. O NSIS foi compilado em Linux. A candidata permanece local.
+
+## 0.1.4 em desenvolvimento
+
+A 0.1.3 foi publicada após a validação das pipelines Linux e Windows e das assinaturas de atualização. A instalação manual no Windows continua pendente.
+
+1. Melhorar a edição de imagens, colunas, código e conteúdo colado. Testar a ida e volta pelo Markdown.
+2. Recuperar a posição por nota, separar o carregamento do Markdown e revisar foco, menus e configurações.
+3. Exercitar documentos extensos, recuperação e restauração. Medir início e memória em perfil isolado.
+4. Gerar candidatos no Docker, documentar resultados, instalação no Windows, atualização e assinatura.
+
+### Validação local da candidata 0.1.4
+
+- Editor e interface implementados. Revisão a 1440 × 900 nos dois temas, com testes de layout até 420 px. Contraste mínimo calculado do texto secundário nas superfícies principais de 5,24 no claro e 6,22 no escuro.
+- Docker aprovou ESLint, Prettier, TypeScript, Vite, SQLite, rustfmt, Clippy, 81 testes Vitest, 11 testes Cargo e 17 cenários Playwright. Scripts de distribuição e versão aprovados. Inclui recuperação após saída abrupta, restauração de cópia automática em outra base e ida e volta de nota sintética com 50 imagens pequenas e 50 tabelas. Colagem exercitada com dados simulados.
+- JavaScript inicial minificado de 1.548,21 kB na 0.1.3 para 935,90 kB na 0.1.4. O CodeMirror ocupa mais 617,32 kB quando solicitado. O Vite mantém o aviso de arquivos acima de 500 kB.
+- Três inicializações do AppImage com extração, sem rede, Xvfb e perfil vazio em containers descartáveis. Medianas de 138 ms até a janela visível e 226,2 MiB de PSS agregado da Noteca e WebKit após quatro segundos. A medição não indica tempo até a primeira digitação nem representa uso em todos os ambientes.
+- Conferidos SHA-256 dos candidatos em `build/linux/0.1.4/` e `build/windows/0.1.4/`. O estágio de dependências reutilizou o cache da 0.1.0 com lockfile idêntico. Os estágios de teste e compilação receberam os manifestos e fontes da 0.1.4. No Linux, o AppImage abriu offline, gerou backup e gravou uma edição Markdown no SQLite antes de voltar ao Visual. O DEB instalou e desinstalou em container.
+- Em perfil isolado com rede, o atualizador do AppImage 0.1.1 baixou a versão 0.1.3 e o SHA-256 coincidiu com o publicado. O reinício automático falhou sem FUSE. A reabertura por extração funcionou.
+- Pendentes a execução do novo teste de instalação no runner Windows, geração de MSI, verificação manual em Windows e instalação em distribuição RPM. O EXE local foi compilado no Linux. Candidata local sem assinatura ou publicação.

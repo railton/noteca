@@ -1,15 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useLayoutEffect,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { EditorContent, useEditor, type Editor as Tip } from "@tiptap/react";
-import { insertPlainText } from "./paste";
+import { positions, remember } from "./positions";
+import { insertPlainText, insertClipboard } from "./paste";
 import { editorExtensions } from "./extensions";
 import { FindBar } from "./FindBar";
 import { ContextTools, TableTools } from "./ContextTools";
 import { printNote } from "./print";
 import { TableDialog } from "./TableDialog";
 import { HistoryDialog } from "./HistoryDialog";
-import { basicSetup } from "codemirror";
-import { EditorView } from "@codemirror/view";
-import { markdown } from "@codemirror/lang-markdown";
 import {
   Bold,
   Italic,
@@ -61,43 +67,16 @@ import { useI18n } from "../../i18n/useI18n";
 import type { Note } from "../../types";
 import styles from "./editor.module.css";
 
-function CodeEditor({ initial }: { initial: string }) {
-  const { t } = useI18n();
-  const parent = useRef<HTMLDivElement>(null);
-  const label = t.noteMarkdownAria;
-  const [target, setTarget] = useState<EditorView>();
-  useEffect(() => {
-    const view = new EditorView({
-      parent: parent.current!,
-      doc: initial,
-      extensions: [
-        basicSetup,
-        markdown(),
-        EditorView.lineWrapping,
-        EditorView.contentAttributes.of({ "aria-label": label }),
-        EditorView.updateListener.of((update) => {
-          if (update.docChanged)
-            edit({ bodyMarkdown: update.state.doc.toString() });
-        }),
-      ],
-    });
-    setTarget(view);
-    return () => view.destroy();
-  }, [label]);
-  return (
-    <>
-      {target && <FindBar target={target} />}
-      <div ref={parent} className={styles.code} />
-    </>
-  );
-}
+const CodeEditor = lazy(() => import("./CodeEditor"));
 
 function Toolbar({ editor: e }: { editor: Tip }) {
   const { t } = useI18n();
   const [tableOpen, setTableOpen] = useState(false);
   const inCell = e.isActive("table");
   const disabled = (type: string) =>
-    inCell && !["bold", "italic", "strike", "link", "code"].includes(type);
+    e.isActive("codeBlock")
+      ? type !== "codeBlock"
+      : inCell && !["bold", "italic", "strike", "link", "code"].includes(type);
   const [link, setLink] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const chain = () => e.chain().focus();
@@ -138,10 +117,19 @@ function Toolbar({ editor: e }: { editor: Tip }) {
       () => chain().setHorizontalRule().run(),
     ],
   ] as const;
+  const shortcuts: Record<string, string> = {
+    bold: "Ctrl+B",
+    italic: "Ctrl+I",
+    strike: "Ctrl+Shift+S",
+    code: "Ctrl+E",
+    codeBlock: "Ctrl+Alt+C",
+    bulletList: "Ctrl+Shift+8",
+    orderedList: "Ctrl+Shift+7",
+  };
   const buttons = controls.map(([label, Icon, type, cmd]) => (
     <button
       key={type}
-      title={label}
+      title={shortcuts[type] ? label + " · " + shortcuts[type] : label}
       aria-label={label}
       aria-pressed={e.isActive(type)}
       disabled={disabled(type)}
@@ -154,7 +142,7 @@ function Toolbar({ editor: e }: { editor: Tip }) {
     <div className={styles.toolbar} role="group" aria-label={t.formatting}>
       <button
         aria-label={t.undo}
-        title={t.undo}
+        title={t.undo + " · Ctrl+Z"}
         disabled={!e.can().undo()}
         onClick={() => chain().undo().run()}
       >
@@ -162,7 +150,7 @@ function Toolbar({ editor: e }: { editor: Tip }) {
       </button>
       <button
         aria-label={t.redo}
-        title={t.redo}
+        title={t.redo + " · Ctrl+Shift+Z"}
         disabled={!e.can().redo()}
         onClick={() => chain().redo().run()}
       >
@@ -170,7 +158,7 @@ function Toolbar({ editor: e }: { editor: Tip }) {
       </button>
       <select
         aria-label={t.textStyle}
-        disabled={inCell}
+        disabled={inCell || e.isActive("codeBlock")}
         value={e.getAttributes("heading").level ?? 0}
         onChange={(ev) => {
           const level = Number(ev.target.value) as 1 | 2 | 3 | 4 | 5 | 6;
@@ -316,6 +304,8 @@ function Visual({
       handlePaste(view, event) {
         pasteHandled.current = true;
         clearTimeout(pasteTimer.current);
+        if (event.clipboardData && insertClipboard(view, event.clipboardData))
+          return true;
         const images = clipboardImages(event.clipboardData);
         if (images.length) {
           event.preventDefault();
@@ -433,6 +423,21 @@ function Visual({
       }
     },
   });
+  useLayoutEffect(() => {
+    if (!editor) return;
+    const container = editor.view.dom.parentElement;
+    if (!container) return;
+    const key = "v:" + noteId;
+    const last = positions.get(key);
+    if (last) {
+      editor.commands.setTextSelection({ from: last.from, to: last.to });
+      container.scrollTop = last.top;
+    }
+    return () => {
+      const { from, to } = editor.state.selection;
+      remember(key, { from, to, top: container.scrollTop });
+    };
+  }, [editor, noteId]);
   useEffect(() => {
     editor?.view.dom.setAttribute("aria-label", t.noteContentAria);
     if (editor) editor.view.dom.spellcheck = spellcheck;
@@ -535,6 +540,7 @@ export function Editor({
   return (
     <div
       className={styles.editor}
+      data-expanded={expanded}
       style={
         {
           "--note-size": (prefs.fontSize ?? 15) + "px",
@@ -730,7 +736,9 @@ export function Editor({
       ) : doc ? (
         <Visual noteId={note.id} doc={doc} />
       ) : (
-        <CodeEditor initial={note.bodyMarkdown} />
+        <Suspense fallback={<small role="status">{t.markdownMode}…</small>}>
+          <CodeEditor noteId={note.id} initial={note.bodyMarkdown} />
+        </Suspense>
       )}
       {historyOpen && (
         <HistoryDialog noteId={note.id} close={() => setHistoryOpen(false)} />

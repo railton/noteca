@@ -389,6 +389,15 @@ test("colar imagem capturada no editor visual, alternar modo e persistir", async
   await img.click();
   await page.getByRole("button", { name: "50%", exact: true }).click();
   await expect(img).toHaveAttribute("width", "50%");
+  await img.click();
+  const bounds = (await img.boundingBox())!;
+  await page.mouse.move(bounds.x + bounds.width - 5, bounds.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + bounds.width * 0.74, bounds.y + 10, {
+    steps: 8,
+  });
+  await page.mouse.up();
+  await expect(img).toHaveAttribute("width", "37%");
   expect(await img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(1);
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(page.getByText("Salvo localmente")).toBeVisible();
@@ -399,7 +408,7 @@ test("colar imagem capturada no editor visual, alternar modo e persistir", async
   await page.getByRole("button", { name: "Visual", exact: true }).click();
   await expect(img).toBeVisible();
   await page.reload();
-  await expect(editor.locator("img[src]")).toHaveAttribute("width", "50%");
+  await expect(editor.locator("img[src]")).toHaveAttribute("width", "37%");
 });
 
 test("detecta idioma em inglês do SO e permite alternar nas configurações", async ({
@@ -734,4 +743,113 @@ test("reordena projetos por teclado e arraste", async ({ page }) => {
   await expect(group.locator('[draggable="true"]').first()).toContainText(
     "Projeto Noteca",
   );
+});
+
+test("cola planilha, arrasta coluna e mantém a largura entre modos", async ({
+  page,
+}) => {
+  const editor = page.locator(".tiptap");
+  await editor.click();
+  await editor.evaluate((el) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "Cidade\tUF\r\nManaus\tAM\r\n");
+    el.dispatchEvent(
+      new ClipboardEvent("paste", {
+        bubbles: true,
+        cancelable: true,
+        clipboardData: data,
+      }),
+    );
+  });
+  const cell = editor.locator("th").first();
+  await expect(cell).toHaveText("Cidade");
+  const box = (await cell.boundingBox())!;
+  const x = box.x + box.width - 2,
+    y = box.y + 12;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 80, y, { steps: 10 });
+  await page.mouse.up();
+  await expect(editor.locator("col").first()).toHaveAttribute(
+    "style",
+    /width: \d+px/,
+  );
+  await page.getByRole("button", { name: "Markdown", exact: true }).click();
+  await expect(page.locator(".cm-content")).toContainText("noteca-columns:");
+  await page.getByRole("button", { name: "Visual", exact: true }).click();
+  await expect(editor.locator("td").first()).toHaveText("Manaus");
+  expect((await cell.boundingBox())!.width).toBeLessThan(box.width - 45);
+});
+test("código aceita indentação, linguagem e saída pelo teclado", async ({
+  page,
+}) => {
+  const editor = page.locator(".tiptap");
+  await editor.click();
+  await page
+    .getByRole("button", { name: "Bloco de código", exact: true })
+    .click();
+  await page.getByLabel("Linguagem do código").selectOption("rust");
+  await editor.locator("pre").click();
+  await page.keyboard.press("Tab");
+  await page.keyboard.insertText("let x = 1;");
+  await page.keyboard.press("Control+Enter");
+  await page.keyboard.insertText("Depois");
+  await expect(editor.locator("pre + p")).toHaveText("Depois");
+  await page.getByRole("button", { name: "Markdown", exact: true }).click();
+  await expect(page.locator(".cm-content")).toContainText("rust");
+  await expect(page.locator(".cm-content")).toContainText("  let x = 1;");
+});
+test("recupera seleção e rolagem da nota visual", async ({ page }) => {
+  const editor = page.locator(".tiptap");
+  await page.getByLabel("Título da nota").fill("Leitura");
+  await editor.click();
+  await editor.evaluate((el) => {
+    const data = new DataTransfer();
+    data.setData(
+      "text/plain",
+      Array.from({ length: 150 }, (_, i) => "Linha " + i).join("\n"),
+    );
+    el.dispatchEvent(
+      new ClipboardEvent("paste", {
+        bubbles: true,
+        cancelable: true,
+        clipboardData: data,
+      }),
+    );
+  });
+  await editor.getByText("Linha 85", { exact: true }).click();
+  await page.keyboard.press("Home");
+  const top = await editor.evaluate((el) => el.parentElement!.scrollTop);
+  expect(top).toBeGreaterThan(500);
+  await page.getByText("Nova nota").click();
+  await page.getByText("Leitura", { exact: true }).first().click();
+  await expect(editor).toContainText("Linha 85");
+  await expect
+    .poll(() => editor.evaluate((el) => el.parentElement!.scrollTop))
+    .toBeGreaterThan(top - 60);
+  await page.getByRole("button", { name: "Negrito", exact: true }).click();
+  await expect(editor).toBeFocused();
+  await page.keyboard.insertText("Retomada ");
+  await expect(editor.getByText("Linha 85", { exact: false })).toContainText(
+    "Retomada Linha 85",
+  );
+  await page.keyboard.press("Control+Shift+f");
+  await expect(page.getByText("Nova nota")).toHaveCount(0);
+});
+test("retoma o cursor e a rolagem no Markdown", async ({ page }) => {
+  await page.getByLabel("Título da nota").fill("Fonte");
+  await page.getByRole("button", { name: "Markdown", exact: true }).click();
+  const editor = page.locator(".cm-content");
+  await editor.click();
+  await page.keyboard.insertText(
+    Array.from({ length: 200 }, (_, i) => "Item " + i).join("\n"),
+  );
+  await page.keyboard.press("Home");
+  await expect(editor.getByText("Item 199", { exact: true })).toBeVisible();
+  await page.getByText("Nova nota").click();
+  await page.getByText("Fonte", { exact: true }).first().click();
+  await expect(editor.getByText("Item 199", { exact: true })).toBeInViewport();
+  await editor.focus();
+  await page.keyboard.insertText("Fim ");
+  await expect(editor).toContainText("Fim Item 199");
 });
