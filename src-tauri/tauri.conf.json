@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Noteca",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "identifier": "app.noteca.desktop",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -22,8 +22,8 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-src 'none'; base-uri 'none'",
-      "devCsp": "default-src 'self' 'unsafe-inline' ipc: http://ipc.localhost ws://127.0.0.1:1420 data:"
+      "csp": "default-src 'self'; script-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data: notecaimg: http://notecaimg.localhost https://notecaimg.localhost; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-src 'none'; base-uri 'none'",
+      "devCsp": "default-src 'self' 'unsafe-inline' ipc: http://ipc.localhost ws://127.0.0.1:1420 data:; img-src 'self' data: notecaimg: http://notecaimg.localhost https://notecaimg.localhost"
     }
   },
   "bundle": {

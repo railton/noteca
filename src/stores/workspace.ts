@@ -278,7 +278,21 @@ export function edit(change: Partial<Pick<Note, "title" | "bodyMarkdown">>) {
   timer = window.setTimeout(() => void enqueue(false).catch(report), 600);
 }
 
+let images = Promise.resolve();
+let pendingImages = 0;
+export function queueImage(work: () => Promise<void>) {
+  pendingImages++;
+  images = images
+    .then(work)
+    .catch(report)
+    .finally(() => {
+      pendingImages--;
+    });
+}
+export const processingImages = () => pendingImages > 0;
 export async function flush() {
+  while (pendingImages) await images;
+
   if (get().blocked)
     throw Error(getMessages(get().prefs.language).fixFormattingBeforeLeaving);
   clearTimeout(timer);

@@ -10,7 +10,11 @@ import {
 import { clipboardImage } from "../src/repositories/local";
 import { toSummary, useWorkspace } from "../src/stores/workspace";
 
+vi.mock("@tauri-apps/api/core", () => ({
+  convertFileSrc: (name: string) => "notecaimg://localhost/" + name,
+}));
 vi.mock("../src/repositories/local", () => ({
+  storeImage: vi.fn().mockResolvedValue("images/" + "a".repeat(64) + ".png"),
   db: vi.fn().mockResolvedValue("2025-12-03"),
   exportFile: vi.fn(),
   clipboardImage: vi.fn().mockResolvedValue(null),
@@ -103,13 +107,13 @@ it("cola imagem capturada no editor visual e gera Markdown canônico", async () 
   await waitFor(() => {
     const img = container.querySelector(".tiptap img[src]");
     expect(img).toBeTruthy();
-    expect(img?.getAttribute("src")).toMatch(/^data:image\/png;base64,/);
+    expect(img?.getAttribute("src")).toContain("notecaimg://localhost/");
     expect(img?.getAttribute("alt")).toBe("Imagem colada");
   });
 
   expect(useWorkspace.getState().blocked).toBe(false);
   expect(useWorkspace.getState().current?.bodyMarkdown).toMatch(
-    /!\[Imagem colada\]\(data:image\/png;base64,/,
+    /!\[Imagem colada\]\(images\/[a-f0-9]{64}\.png/,
   );
 
   const svg = new File(["<svg/>"], "bad.svg", { type: "image/svg+xml" });
@@ -143,7 +147,7 @@ it("usa fallback nativo via IPC quando clipboardData vem vazio (WebKitGTK/Waylan
 
   await waitFor(() => {
     const img = container.querySelector(".tiptap img[src]");
-    expect(img?.getAttribute("src")).toBe(sampleDataUrl);
+    expect(img?.getAttribute("src")).toContain("notecaimg://localhost/");
   });
 
   vi.mocked(clipboardImage).mockResolvedValueOnce(sampleDataUrl);

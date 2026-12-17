@@ -2,6 +2,7 @@
 
 mod automatic;
 mod database;
+mod images;
 mod updater;
 use database::{Backup, Error, Result};
 use rusqlite::Connection;
@@ -28,6 +29,7 @@ enum Request {
     Restore,
     Cancel,
     ClipboardImage,
+    StoreImage { url: String },
     CheckUpdate,
     InstallUpdate,
     OpenReleases,
@@ -38,27 +40,8 @@ const MAX_CLIPBOARD_IMAGE_BYTES: usize = 10 * 1024 * 1024;
 
 #[cfg(any(target_os = "linux", test))]
 fn encode_base64(input: &[u8]) -> String {
-    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
-    for chunk in input.chunks(3) {
-        let b0 = chunk[0] as u32;
-        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
-        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
-        let n = (b0 << 16) | (b1 << 8) | b2;
-        out.push(TABLE[((n >> 18) & 63) as usize] as char);
-        out.push(TABLE[((n >> 12) & 63) as usize] as char);
-        out.push(if chunk.len() > 1 {
-            TABLE[((n >> 6) & 63) as usize] as char
-        } else {
-            '='
-        });
-        out.push(if chunk.len() > 2 {
-            TABLE[(n & 63) as usize] as char
-        } else {
-            '='
-        });
-    }
-    out
+    use base64::Engine;
+    base64::engine::general_purpose::STANDARD.encode(input)
 }
 
 #[cfg(any(target_os = "linux", test))]
@@ -167,13 +150,24 @@ fn save(app: &AppHandle, name: &str, extension: &str, data: &[u8]) -> Result<Val
     let mut tmp = tempfile::NamedTempFile::new_in(path.parent().ok_or(Error::Invalid)?)?;
     tmp.write_all(data)?;
     tmp.as_file().sync_all()?;
+    if extension == "md" {
+        images::copy(
+            std::str::from_utf8(data).map_err(|_| Error::Invalid)?,
+            &app.path()
+                .app_local_data_dir()
+                .map_err(|_| Error::Invalid)?,
+            path.parent().ok_or(Error::Invalid)?,
+        )?;
+    }
     tmp.persist(path).map_err(|e| Error::File(e.error))?;
     Ok(json!(true))
 }
 
 fn dispatch(app: AppHandle, storage: &Mutex<Storage>, input: Request) -> Result<Value> {
+    let root = || app.path().app_local_data_dir().map_err(|_| Error::Invalid);
     let lock = || storage.lock().map_err(|_| Error::Invalid);
     match input {
+        Request::StoreImage { url } => Ok(json!(images::store(&root()?, &url)?)),
         Request::Db { action } => database::execute(&mut lock()?.db, action),
         Request::AutoBackup => automatic::check(
             &lock()?.db,
@@ -199,6 +193,7 @@ fn dispatch(app: AppHandle, storage: &Mutex<Storage>, input: Request) -> Result<
                 if text.contains('\0') {
                     return Err(Error::Invalid);
                 }
+                images::copy(&text, path.parent().ok_or(Error::Invalid)?, &root()?)?;
                 result.push(json!({"name":path.file_stem().and_then(|s| s.to_str()).unwrap_or("Sem título"),"text":text.trim_start_matches('\u{feff}')}));
             }
             Ok(Value::Array(result))
@@ -265,6 +260,38 @@ fn main() {
                 let _ = window.set_focus();
             }
         }))
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(
+                    tauri_plugin_window_state::StateFlags::SIZE
+                        | tauri_plugin_window_state::StateFlags::POSITION
+                        | tauri_plugin_window_state::StateFlags::MAXIMIZED,
+                )
+                .build(),
+        )
+        .register_asynchronous_uri_scheme_protocol("notecaimg", |ctx, req, responder| {
+            let root = ctx.app_handle().path().app_local_data_dir();
+            tauri::async_runtime::spawn_blocking(move || {
+                let result = root.map_err(|_| Error::Invalid).and_then(|dir| {
+                    images::read(
+                        &dir,
+                        &format!("images/{}", req.uri().path().trim_start_matches('/')),
+                    )
+                });
+                let response =
+                    tauri::http::Response::builder().header("X-Content-Type-Options", "nosniff");
+                responder.respond(match result {
+                    Ok(bytes) => response
+                        .header(
+                            "Content-Type",
+                            images::mime_type(&bytes).unwrap_or("application/octet-stream"),
+                        )
+                        .body(bytes)
+                        .unwrap(),
+                    Err(_) => response.status(404).body(Vec::new()).unwrap(),
+                });
+            });
+        })
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {

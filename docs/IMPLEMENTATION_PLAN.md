@@ -144,3 +144,18 @@ A 0.1.3 foi publicada após a validação das pipelines Linux e Windows e das as
 - Conferidos SHA-256 dos candidatos em `build/linux/0.1.4/` e `build/windows/0.1.4/`. O estágio de dependências reutilizou o cache da 0.1.0 com lockfile idêntico. Os estágios de teste e compilação receberam os manifestos e fontes da 0.1.4. No Linux, o AppImage abriu offline, gerou backup e gravou uma edição Markdown no SQLite antes de voltar ao Visual. O DEB instalou e desinstalou em container.
 - Em perfil isolado com rede, o atualizador do AppImage 0.1.1 baixou a versão 0.1.3 e o SHA-256 coincidiu com o publicado. O reinício automático falhou sem FUSE. A reabertura por extração funcionou.
 - Pendentes a execução do novo teste de instalação no runner Windows, geração de MSI, verificação manual em Windows e instalação em distribuição RPM. O EXE local foi compilado no Linux. Candidata local sem assinatura ou publicação.
+
+## 0.1.5 — organização e estabilidade
+
+1. Mover notas por arraste (issue #1) e seleção Ctrl/Shift, operações em lote, lixeira e desfazer transacional. Preservar o projeto de origem e o salvamento antes de mover.
+2. Guardar as imagens coladas fora do texto, com arquivos locais, exportação e backups portáteis. Manter leitura de conteúdo anterior e limitar o acesso a arquivos.
+3. Persistir geometria da janela. Investigar travamentos ao trocar de modo, reduzir conversões repetidas e testar ciclos com edições pendentes.
+4. Revisar os dois temas, testes nativos e no navegador, medir a alternância e gerar pacotes locais no Docker.
+
+### Validação local da candidata 0.1.5
+
+- Arraste direto de nota aberta ou fechada, seleção por Ctrl e Shift, retorno de foco ao editor, confirmação da lixeira, desfazer e restauração da janela. Prévias de arraste individual e de grupo em `docs/screenshots/`.
+- Imagens locais com leitura restrita, referências relativas, exportação, importação e backup com histórico. Testes nativos de deduplicação, restauração em outra base, rejeição de referências inválidas e reversão de operações em lote.
+- Docker aprovou ESLint, Prettier, TypeScript, Vite, SQLite, rustfmt, Clippy, 82 testes Vitest, 13 Cargo e 24 Playwright. O navegador exercitou 40 trocas com tabela, imagem e edição, 30 atalhos rápidos e tentativas repetidas com conteúdo incompatível. O travamento intermitente relatado não foi reproduzido nesses cenários.
+- Em container sem rede com WebKitGTK, a colagem real no AppImage gravou a imagem e um caminho relativo no SQLite. Após 20 trocas e reinício, a imagem foi exibida e a janela voltou a 1100 × 700 na posição (82, 60).
+- Candidatos AppImage, DEB, RPM e NSIS cruzado em `build/{linux,windows}/0.1.5/`. Integridade SHA-256 conferida. Estágio de dependências de frontend em cache com lockfile idêntico. Falta validar a versão em Windows nativo, gerar MSI e testar instalação nas distribuições de destino. Sem publicação.

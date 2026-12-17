@@ -1,3 +1,4 @@
+use crate::images;
 use chrono::{DateTime, SecondsFormat, Utc};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -119,6 +120,8 @@ pub struct NoteVersionSummary {
 #[serde(rename_all = "camelCase")]
 pub struct Backup {
     schema_version: u8,
+    #[serde(default, skip_serializing_if = "images::Images::is_empty")]
+    images: images::Images,
     exported_at: String,
     pub projects: Vec<Project>,
     pub notes: Vec<Note>,
@@ -223,9 +226,24 @@ fn validate_preferences(p: &Value) -> Result<()> {
     Ok(())
 }
 
+fn data_dir(db: &Connection) -> std::path::PathBuf {
+    std::path::Path::new(db.path().unwrap_or(""))
+        .parent()
+        .unwrap_or(std::path::Path::new(""))
+        .to_path_buf()
+}
 impl Backup {
+    fn references(&self) -> impl Iterator<Item = &str> {
+        self.notes
+            .iter()
+            .map(|n| n.body_markdown.as_str())
+            .chain(self.versions.iter().map(|v| v.body_markdown.as_str()))
+            .flat_map(images::links)
+    }
+
     pub fn validate(&self) -> Result<()> {
-        check(matches!(self.schema_version, 1 | 2) && valid_date(&self.exported_at))?;
+        check(matches!(self.schema_version, 1..=3) && valid_date(&self.exported_at))?;
+        images::verify(&self.images, self.references())?;
         validate_preferences(&self.preferences)?;
         let mut projects = HashSet::new();
         for p in &self.projects {
@@ -419,14 +437,21 @@ pub fn snapshot(db: &Connection) -> Result<Backup> {
     let data: Option<String> = db
         .query_row("SELECT data FROM preferences", [], |r| r.get(0))
         .optional()?;
-    Ok(Backup {
+    let mut backup = Backup {
         schema_version: 2,
+        images: images::Images::new(),
         exported_at: now(),
         projects,
         notes,
         versions,
         preferences: serde_json::from_str(data.as_deref().unwrap_or("{}"))?,
-    })
+    };
+    let images = images::collect(&data_dir(db), backup.references())?;
+    if !images.is_empty() {
+        backup.schema_version = 3;
+        backup.images = images;
+    }
+    Ok(backup)
 }
 
 pub fn load_workspace(db: &Connection) -> Result<WorkspaceLoad> {
@@ -577,6 +602,7 @@ pub fn restore(db: &mut Connection, backup: Backup) -> Result<()> {
         )?;
     }
     prefs(&tx, &backup.preferences)?;
+    images::restore(&data_dir(&tx), &backup.images)?;
     tx.execute(
         "INSERT INTO notes_fts(notes_fts,rank) VALUES('integrity-check',1)",
         [],
@@ -592,8 +618,17 @@ pub struct ImportedNote {
 }
 
 #[derive(Deserialize)]
+pub struct Change {
+    id: String,
+    from: Option<String>,
+    to: Option<String>,
+}
+#[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase")]
 pub enum Action {
+    Batch {
+        changes: Vec<Change>,
+    },
     ImportNotes {
         project: String,
         notes: Vec<ImportedNote>,
@@ -676,6 +711,23 @@ pub fn execute(db: &mut Connection, action: Action) -> Result<Value> {
     let time = now();
     let key = Uuid::new_v4().to_string();
     let changed = match action {
+        Action::Batch { changes } => {
+            check(!changes.is_empty())?;
+            let mut seen = HashSet::new();
+            let tx = db.transaction()?;
+            for Change { id, from, to } in changes {
+                check(seen.insert(id.clone()) && from != to)?;
+                let count=match(from,to){
+              (Some(src),Some(dest))=>tx.execute("UPDATE notes SET project=?,updated=? WHERE id=? AND project=? AND deleted_at IS NULL",params![dest,time,id,src])?,
+              (Some(src),None)=>tx.execute("UPDATE notes SET deleted_at=?,updated=? WHERE id=? AND project=? AND deleted_at IS NULL",params![time,time,id,src])?,
+              (None,Some(dest))=>tx.execute("UPDATE notes SET deleted_at=NULL,updated=? WHERE id=? AND project=? AND deleted_at IS NOT NULL",params![time,id,dest])?,
+              _=>return Err(Error::Invalid)
+            };
+                check(count == 1)?;
+            }
+            tx.commit()?;
+            return Ok(Value::Null);
+        }
         Action::Load => return Ok(serde_json::to_value(load_workspace(db)?)?),
         Action::Note { id } => return Ok(serde_json::to_value(load_note(db, &id)?)?),
         Action::Project { id, name } => {
@@ -978,6 +1030,77 @@ mod tests {
 
     fn act(db: &mut Connection, value: Value) -> Value {
         execute(db, serde_json::from_value(value).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn batch_move_trash_undo_and_rollback() -> Result<()> {
+        let mut db = Connection::open_in_memory()?;
+        init(&mut db)?;
+        let a = act(&mut db, json!({"op":"project","name":"A"}));
+        let b = act(&mut db, json!({"op":"project","name":"B"}));
+        let note = act(
+            &mut db,
+            json!({"op":"create","project":a,"title":"N","body":"texto"}),
+        );
+        let change = json!({"id":note,"from":a,"to":b});
+        let invalid = json!({"op":"batch","changes":[change,{"id":"missing","from":a,"to":b}]});
+        assert!(execute(&mut db, serde_json::from_value(invalid)?).is_err());
+        assert_eq!(snapshot(&db)?.notes[0].project_id, a);
+        act(&mut db, json!({"op":"batch","changes":[change]}));
+        assert_eq!(snapshot(&db)?.notes[0].project_id, b);
+        for (from, to) in [
+            (b.clone(), Value::Null),
+            (Value::Null, b.clone()),
+            (b, a.clone()),
+        ] {
+            act(
+                &mut db,
+                json!({"op":"batch","changes":[{"id":note,"from":from,"to":to}]}),
+            );
+            assert_eq!(snapshot(&db)?.notes[0].deleted_at.is_some(), to.is_null());
+        }
+        assert_eq!(snapshot(&db)?.notes[0].project_id, a);
+        Ok(())
+    }
+
+    #[test]
+    fn image_backup_export_and_restore() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let target = tempfile::tempdir()?;
+        let mut db = Connection::open(root.path().join("db"))?;
+        init(&mut db)?;
+        let data="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+        let key = images::store(root.path(), data)?;
+        assert_eq!(images::store(root.path(), data)?, key);
+        assert!(images::store(root.path(), "data:image/png;base64,YWJj").is_err());
+        assert!(images::read(root.path(), "images/../db").is_err());
+        let project = act(&mut db, json!({"op":"project","name":"P"}));
+        let body = format!("![Foto]({key} \"noteca-width=35%\") ![Foto]({key})");
+        act(
+            &mut db,
+            json!({"op":"create","project":project,"title":"N","body":body}),
+        );
+        let backup = snapshot(&db)?;
+        assert_eq!(backup.images.len(), 1);
+        let serialized = serde_json::to_vec(&backup)?;
+        let mut clean = Connection::open(target.path().join("db"))?;
+        init(&mut clean)?;
+        restore(&mut clean, serde_json::from_slice(&serialized)?)?;
+        assert_eq!(
+            images::read(root.path(), &key)?,
+            images::read(target.path(), &key)?
+        );
+        let exported = tempfile::tempdir()?;
+        images::copy(&body, root.path(), exported.path())?;
+        assert_eq!(
+            images::read(exported.path(), &key)?,
+            images::read(target.path(), &key)?
+        );
+        let mut broken = backup;
+        broken.images.clear();
+        assert!(restore(&mut clean, broken).is_err());
+        assert_eq!(snapshot(&clean)?.notes[0].body_markdown, body);
+        Ok(())
     }
 
     #[test]

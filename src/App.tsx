@@ -1,3 +1,4 @@
+import { useNoteSelection } from "./features/notes/selection";
 import { useEffect, useState } from "react";
 import {
   Settings as Gear,
@@ -104,6 +105,14 @@ export function App() {
                 : b.updatedAt.localeCompare(a.updatedAt),
           );
 
+  const batch = useNoteSelection(
+    list,
+    projects,
+    JSON.stringify([activeView, generation, prefs.noteSort]),
+    current?.id,
+    features.trash,
+    () => markDrop(""),
+  );
   const color =
     prefs.theme === "system" ? (system ? "dark" : "light") : prefs.theme;
   const close = () => {
@@ -220,11 +229,14 @@ export function App() {
       } else if (key === "s") void flush().catch(report);
       else if (key === ",") show({ kind: "settings" });
       else if (key === "f" && e.shiftKey && current) expand(!wide);
-      else if (key === "m" && e.shiftKey && !blocked)
-        prefer({
-          editorMode: prefs.editorMode === "visual" ? "markdown" : "visual",
-        });
-      else return;
+      else if (key === "m" && e.shiftKey && !blocked) {
+        if (!e.repeat)
+          document
+            .querySelector<HTMLButtonElement>(
+              '[data-editor-mode][aria-pressed="false"]',
+            )
+            ?.click();
+      } else return;
       e.preventDefault();
     };
     return () => {
@@ -265,6 +277,12 @@ export function App() {
   const projectView = (
     <section
       className={css.projects}
+      onDragOver={(e) => {
+        const panel = e.currentTarget;
+        const box = panel.getBoundingClientRect();
+        if (e.clientY < box.top + 42) panel.scrollTop -= 28;
+        if (e.clientY > box.bottom - 42) panel.scrollTop += 28;
+      }}
       style={{ width: width < 720 ? "100%" : width < 1000 ? 250 : pw }}
     >
       {showQuickNav && (
@@ -347,6 +365,7 @@ export function App() {
             data-drop={dropTarget === p.id}
             onDragOver={(e) => {
               if (
+                batch.accepts(e, p) ||
                 e.dataTransfer.types.includes("application/x-noteca-project")
               ) {
                 e.preventDefault();
@@ -357,6 +376,14 @@ export function App() {
             onDrop={(e) => {
               e.preventDefault();
               markDrop("");
+              if (batch.accepts(e, p)) {
+                batch.drop(e, p);
+                return;
+              }
+              if (
+                !e.dataTransfer.types.includes("application/x-noteca-project")
+              )
+                return;
               moveProject(
                 e.dataTransfer.getData("application/x-noteca-project"),
                 p.id,
@@ -543,58 +570,62 @@ export function App() {
                         )}
                       </div>
                       <small>{t.noteCount(list.length)}</small>
-                      <div className="row">
-                        {activeView.kind === "project" ? (
-                          <>
+                      {batch.bar || (
+                        <div className="row">
+                          {activeView.kind === "project" ? (
+                            <>
+                              <button
+                                className="primary"
+                                onClick={() => create()}
+                              >
+                                <Plus />
+                                {t.newNote}
+                              </button>
+                              <button
+                                title={t.importMarkdown}
+                                aria-label={t.importMarkdown}
+                                onClick={() => create(true)}
+                              >
+                                <FileUp />
+                              </button>
+                            </>
+                          ) : activeView.kind === "trash" && list.length > 0 ? (
                             <button
-                              className="primary"
-                              onClick={() => create()}
+                              className="danger"
+                              onClick={() => show({ kind: "emptyTrash" })}
                             >
-                              <Plus />
-                              {t.newNote}
+                              {t.emptyTrash}
                             </button>
-                            <button
-                              title={t.importMarkdown}
-                              aria-label={t.importMarkdown}
-                              onClick={() => create(true)}
-                            >
-                              <FileUp />
-                            </button>
-                          </>
-                        ) : activeView.kind === "trash" && list.length > 0 ? (
-                          <button
-                            className="danger"
-                            onClick={() => show({ kind: "emptyTrash" })}
-                          >
-                            {t.emptyTrash}
-                          </button>
-                        ) : null}
-                        {activeView.kind !== "recents" && (
-                          <label className={css.sort} title={t.sortNotes}>
-                            <ArrowDownUp />
-                            <select
-                              aria-label={t.sortNotes}
-                              value={prefs.noteSort}
-                              onChange={(e) =>
-                                prefer({
-                                  noteSort: e.target.value as Prefs["noteSort"],
-                                })
-                              }
-                            >
-                              <option value="updated-desc">
-                                {t.sortUpdated}
-                              </option>
-                              <option value="created-desc">
-                                {t.sortCreated}
-                              </option>
-                              <option value="title-asc">{t.sortTitle}</option>
-                            </select>
-                          </label>
-                        )}
-                      </div>
+                          ) : null}
+                          {activeView.kind !== "recents" && (
+                            <label className={css.sort} title={t.sortNotes}>
+                              <ArrowDownUp />
+                              <select
+                                aria-label={t.sortNotes}
+                                value={prefs.noteSort}
+                                onChange={(e) =>
+                                  prefer({
+                                    noteSort: e.target
+                                      .value as Prefs["noteSort"],
+                                  })
+                                }
+                              >
+                                <option value="updated-desc">
+                                  {t.sortUpdated}
+                                </option>
+                                <option value="created-desc">
+                                  {t.sortCreated}
+                                </option>
+                                <option value="title-asc">{t.sortTitle}</option>
+                              </select>
+                            </label>
+                          )}
+                        </div>
+                      )}
                     </div>
                     {!list.length && <p className="empty">{emptyMessage}</p>}
                     <NoteList
+                      selection={batch.rows}
                       key={JSON.stringify([activeView, prefs.noteSort])}
                       notes={list}
                       currentId={current?.id}
@@ -631,6 +662,7 @@ export function App() {
           )}
         </main>
       )}
+      {batch.notice}
       {modal && (
         <Actions
           modal={modal}

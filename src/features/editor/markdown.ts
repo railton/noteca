@@ -64,7 +64,10 @@ export const plain = (text: string) =>
     .join(" ");
 export const allowed = (url: string) =>
   /^(https?:\/\/|mailto:)[^\s<>]+$/i.test(url);
+export const localImage = (url: string) =>
+  /^images\/[a-f0-9]{64}\.(png|jpg|webp|gif)$/.test(url);
 export const allowedImage = (url: string) =>
+  localImage(url) ||
   /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/]+=*$/i.test(url);
 export function imported(name: string, text: string) {
   const first = tree(text).children[0];
@@ -405,5 +408,35 @@ export function source(doc: JSONContent) {
   // Reparse before accepting visual changes, including marks or table syntax.
   if (canonical(tree(result)).trimEnd() !== result.trimEnd())
     return unsupported();
+  return result;
+}
+
+// Only change parsed inline image destinations. Code examples and other text stay verbatim.
+export async function extractImages(
+  text: string,
+  save: (url: string) => Promise<string>,
+) {
+  const edits: { start: number; url: string }[] = [];
+  function visit(n: Nodes) {
+    if (
+      n.type === "image" &&
+      n.url.startsWith("data:image/") &&
+      allowedImage(n.url) &&
+      n.position
+    ) {
+      const { start, end } = n.position;
+      const raw = text.slice(start.offset!, end.offset!);
+      const pos = raw.lastIndexOf(n.url);
+      if (pos >= 0) edits.push({ start: start.offset! + pos, url: n.url });
+    }
+    if ("children" in n) n.children.forEach(visit);
+  }
+  if (!text.includes("data:image/")) return text;
+  visit(tree(text));
+  let result = text;
+  for (const { start, url } of edits.reverse()) {
+    const name = await save(url);
+    result = result.slice(0, start) + name + result.slice(start + url.length);
+  }
   return result;
 }

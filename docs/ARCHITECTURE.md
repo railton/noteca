@@ -112,3 +112,13 @@ O modo Markdown carrega o CodeMirror com React.lazy de um arquivo local empacota
 O redimensionamento usa o recurso de colunas do [Tiptap Table](https://tiptap.dev/docs/editor/extensions/nodes/table). A extensão GFM da Noteca usa o comentário `<!-- noteca-columns:192,0 -->` imediatamente antes da tabela para registrar larguras em pixels. Zero indica dimensionamento automático. Metadados inválidos ou inconsistentes preservam o texto no modo fonte. Nas imagens o título opcional `noteca-width=37%` controla a apresentação sem recodificar os dados.
 
 A colagem reconstrói uma lista restrita de elementos em DOM separado e testa a serialização antes de aceitar a transação. Não transfere estilos, scripts ou atributos de evento para o editor. Planilhas tabuladas retangulares com pelo menos duas linhas e duas colunas têm limite de 5 mil células para conversão automática. A alternativa é colar o texto. A integração não importa arquivos proprietários do Office.
+
+## Organização e imagens na 0.1.5
+
+O arraste individual usa o identificador da nota sob o ponteiro. O arraste de uma nota selecionada usa a seleção inteira. Cada mudança contém o projeto anterior e o novo, com valor nulo para representar a lixeira. O comando Rust valida a origem, exige uma linha afetada por nota e reverte a transação em caso de conflito. Desfazer inverte somente o último lote, sem regravar o corpo. O menu de movimentação individual continua disponível quando os painéis não cabem lado a lado.
+
+Cada imagem é identificada pelo SHA-256 dos bytes otimizados e pela extensão validada. O processo nativo publica o arquivo por gravação temporária sem substituir arquivos existentes. O protocolo local `notecaimg` só atende nomes de imagens válidos e confere o hash antes de entregar os bytes. Não há permissão genérica de leitura do sistema de arquivos. O protocolo também é permitido na política de desenvolvimento.
+
+O transporte entre interface e Rust usa uma URL de dados transitória. O Markdown usa uma referência relativa. A exportação copia as imagens usadas para a pasta irmã `images`. A importação consulta essa pasta e verifica o conteúdo. Backups com imagens usam esquema 3 e incluem uma cópia por hash, codificada em Base64 no JSON. Os esquemas anteriores permanecem legíveis. Arquivos de imagens sem referências não são apagados automaticamente, pois as imagens podem ser compartilhadas. Uma importação cancelada ou uma nota apagada pode deixar arquivos sem uso.
+
+Ao alternar o modo, o editor reutiliza a análise da última fonte idêntica, aguarda colagens pendentes e ignora repetições automáticas da tecla de atalho. A contagem de palavras aguarda uma pausa de 180 ms. A geometria é local à máquina e usa o plugin oficial de estado de janela.

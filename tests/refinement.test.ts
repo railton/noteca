@@ -52,3 +52,17 @@ it("mantém o conteúdo de nota extensa com 50 imagens e tabelas", () => {
   expect(visual(saved)).toEqual(doc);
   expect(saved.match(/noteca-width/g)).toHaveLength(50);
 });
+
+it("extrai imagens antigas sem tocar em exemplos de código, título ou tamanho", async () => {
+  const { extractImages } = await import("../src/features/editor/markdown");
+  const url = "data:image/png;base64," + "AAAA".repeat(32000);
+  const key = "images/" + "b".repeat(64) + ".png";
+  const original = "![Foto](" + url + ' "noteca-width=50%")';
+  const code = "\n\n`" + original + "`";
+  const edited = await extractImages(original + code, async (data) => {
+    expect(data).toBe(url);
+    return key;
+  });
+  expect(edited).toBe(original.replace(url, key) + code);
+  expect(visual(source(visual(edited)))).toEqual(visual(edited));
+});

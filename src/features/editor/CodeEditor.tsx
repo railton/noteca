@@ -3,7 +3,9 @@ import { EditorView } from "@codemirror/view";
 import { markdown } from "@codemirror/lang-markdown";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useI18n } from "../../i18n/useI18n";
-import { edit } from "../../stores/workspace";
+import { clipboardImages, imageAlt, readImageDataUrl } from "./image";
+import { storeImage } from "../../repositories/local";
+import { edit, queueImage, useWorkspace } from "../../stores/workspace";
 import { FindBar } from "./FindBar";
 import { positions, remember } from "./positions";
 import styles from "./editor.module.css";
@@ -22,6 +24,7 @@ export default function CodeEditor({
     const key = "m:" + noteId;
     const last = positions.get(key);
     const length = initial.replace(/\r\n/g, "\n").length;
+    let alive = true;
     const view = new EditorView({
       parent: parent.current!,
       doc: initial,
@@ -32,6 +35,31 @@ export default function CodeEditor({
           }
         : undefined,
       extensions: [
+        EditorView.domEventHandlers({
+          paste(event, target) {
+            const files = clipboardImages(event.clipboardData);
+            if (!files.length || event.clipboardData?.getData("text/plain"))
+              return false;
+            event.preventDefault();
+            queueImage(async () => {
+              for (const file of files) {
+                const src = await storeImage(await readImageDataUrl(file));
+                if (!alive || useWorkspace.getState().current?.id !== noteId)
+                  return;
+                target.dispatch(
+                  target.state.replaceSelection(
+                    "![" +
+                      imageAlt(file).replaceAll("\\", "\\\\") +
+                      "](" +
+                      src +
+                      ")",
+                  ),
+                );
+              }
+            });
+            return true;
+          },
+        }),
         basicSetup,
         markdown(),
         EditorView.lineWrapping,
@@ -47,6 +75,7 @@ export default function CodeEditor({
     return () => {
       const { anchor, head } = view.state.selection.main;
       remember(key, { from: anchor, to: head, top: view.scrollDOM.scrollTop });
+      alive = false;
       view.destroy();
     };
   }, [label, noteId]);

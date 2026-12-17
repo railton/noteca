@@ -1,10 +1,11 @@
+import { convertFileSrc } from "@tauri-apps/api/core";
 import { Extension, Node, mergeAttributes } from "@tiptap/core";
 import { Plugin, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import StarterKit from "@tiptap/starter-kit";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { TableKit, TableCell, TableHeader } from "@tiptap/extension-table";
-import { allowed, allowedImage } from "./markdown";
+import { allowed, allowedImage, localImage } from "./markdown";
 
 // GFM cells contain inline content. Keep Enter inside the current cell.
 const cellKeys = Extension.create({
@@ -78,7 +79,7 @@ const pastedImage = Node.create({
     return [
       "img",
       mergeAttributes(HTMLAttributes, {
-        src,
+        src: localImage(src) ? convertFileSrc(src.slice(7), "notecaimg") : src,
         alt: String(HTMLAttributes.alt ?? ""),
         loading: "lazy",
         decoding: "async",

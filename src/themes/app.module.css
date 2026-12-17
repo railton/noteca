@@ -224,3 +224,76 @@
 .projects [draggable="true"]:active {
   cursor: grabbing;
 }
+.batch,
+.batchNotice,
+.move {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.batch {
+  flex-wrap: wrap;
+  min-height: 34px;
+}
+.batch strong {
+  font-size: 13px;
+  font-weight: 600;
+  margin-right: auto;
+  color: var(--nt-selected-text);
+}
+.batch button,
+.move {
+  height: 32px;
+  padding: 6px;
+  min-width: 30px;
+}
+.move {
+  position: relative;
+  flex-direction: row;
+  color: var(--nt-selected-text);
+  background: var(--nt-selected);
+  font-size: 13px;
+  border-radius: 6px;
+  padding-inline: 9px;
+}
+.move:focus-within {
+  outline: 2px solid var(--nt-focus);
+}
+.move select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+}
+.batchNotice {
+  position: fixed;
+  bottom: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  padding: 6px 8px 6px 16px;
+  border: 1px solid var(--nt-border);
+  border-radius: 6px;
+  background: var(--nt-panel);
+  font-size: 14px;
+  max-width: 95vw;
+  overflow-wrap: anywhere;
+  box-shadow: 0 3px 12px #0001;
+}
+.batchNotice button:first-child {
+  color: var(--nt-selected-text);
+  font-weight: 600;
+}
+.notes :global(.item)[data-chosen="true"] button:first-child > svg {
+  fill: var(--nt-accent);
+  color: var(--nt-accent-text);
+  stroke-width: 2.5;
+}
+.notes [draggable="true"] {
+  user-select: none;
+}
+.projects [data-drop="true"] {
+  background: var(--nt-selected);
+  color: var(--nt-selected-text);
+}

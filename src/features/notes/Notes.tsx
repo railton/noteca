@@ -1,9 +1,12 @@
+import type { SelectionRows } from "./selection";
 import { useMemo, useState, useRef, useLayoutEffect } from "react";
 import styles from "../../themes/app.module.css";
 import {
   ChevronLeft,
   ChevronRight,
   FileText,
+  SquareCheck,
+  Square,
   MoreHorizontal,
   Star,
 } from "lucide-react";
@@ -31,7 +34,9 @@ export function NoteRow({
   selected,
   open,
   menu,
+  selection,
 }: {
+  selection?: SelectionRows;
   note: NoteSummary;
   selected: boolean;
   open: () => void;
@@ -50,14 +55,37 @@ export function NoteRow({
   return (
     <div
       className="item"
-      data-active={selected}
+      data-active={
+        selection?.chosen.size ? selection.chosen.has(note.id) : selected
+      }
+      data-chosen={selection?.chosen.has(note.id)}
       onContextMenu={(e) => {
         e.preventDefault();
         menu();
       }}
     >
-      <button aria-current={selected} onClick={open}>
-        <FileText />
+      <button
+        aria-current={selected}
+        aria-pressed={
+          selection?.chosen.size ? selection.chosen.has(note.id) : undefined
+        }
+        onPointerDown={selection?.rememberFocus}
+        draggable={!!selection && !note.deletedAt}
+        onDragStart={(e) => selection?.start(note, e)}
+        onDragEnd={selection?.end}
+        onClick={(e) => {
+          if (!selection?.select(note, e)) open();
+        }}
+      >
+        {selection?.chosen.size ? (
+          selection.chosen.has(note.id) ? (
+            <SquareCheck />
+          ) : (
+            <Square />
+          )
+        ) : (
+          <FileText />
+        )}
         <span>
           <strong>
             {note.title || t.untitled}
@@ -93,7 +121,9 @@ export function NoteList({
   currentId,
   open,
   menu,
+  selection,
 }: {
+  selection?: SelectionRows;
   notes: NoteSummary[];
   currentId?: string;
   open: (note: NoteSummary) => void;
@@ -141,10 +171,14 @@ export function NoteList({
       {notes.slice(start, start + pageSize).map((note) => (
         <NoteRow
           key={note.id}
+          selection={selection}
           note={note}
           selected={currentId === note.id}
           open={() => open(note)}
-          menu={() => menu(note)}
+          menu={() => {
+            selection?.clear();
+            menu(note);
+          }}
         />
       ))}
     </>

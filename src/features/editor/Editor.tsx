@@ -44,7 +44,14 @@ import {
   History,
   X,
 } from "lucide-react";
-import { allowed, visual, source, plain, exported } from "./markdown";
+import {
+  allowed,
+  visual,
+  source,
+  plain,
+  exported,
+  extractImages,
+} from "./markdown";
 import {
   clipboardImages,
   imageAlt,
@@ -52,6 +59,8 @@ import {
   readNativeClipboardImage,
 } from "./image";
 import {
+  queueImage,
+  processingImages,
   edit,
   flush,
   prefer,
@@ -61,7 +70,7 @@ import {
   run,
   useWorkspace,
 } from "../../stores/workspace";
-import { db, exportFile } from "../../repositories/local";
+import { db, exportFile, storeImage } from "../../repositories/local";
 import { getMessages } from "../../i18n";
 import { useI18n } from "../../i18n/useI18n";
 import type { Note } from "../../types";
@@ -273,9 +282,10 @@ function Visual({
               useWorkspace.getState().current?.id !== noteId
             )
               return;
-            void (async () => {
+            queueImage(async () => {
               try {
-                const src = await readNativeClipboardImage();
+                const data = await readNativeClipboardImage();
+                const src = data && (await storeImage(data));
                 if (
                   !src ||
                   view.isDestroyed ||
@@ -296,7 +306,7 @@ function Visual({
               } catch (err) {
                 report(err);
               }
-            })();
+            });
           }, 80);
         }
         return false;
@@ -309,10 +319,10 @@ function Visual({
         const images = clipboardImages(event.clipboardData);
         if (images.length) {
           event.preventDefault();
-          void (async () => {
+          queueImage(async () => {
             for (const file of images) {
               try {
-                const src = await readImageDataUrl(file);
+                const src = await storeImage(await readImageDataUrl(file));
                 if (
                   view.isDestroyed ||
                   useWorkspace.getState().current?.id !== noteId
@@ -330,7 +340,7 @@ function Visual({
                 report(err);
               }
             }
-          })();
+          });
           return true;
         }
         const text = event.clipboardData?.getData("text/plain");
@@ -339,9 +349,10 @@ function Visual({
           return true;
         }
         event.preventDefault();
-        void (async () => {
+        queueImage(async () => {
           try {
-            const src = await readNativeClipboardImage();
+            const data = await readNativeClipboardImage();
+            const src = data && (await storeImage(data));
             if (
               !src ||
               view.isDestroyed ||
@@ -362,7 +373,7 @@ function Visual({
           } catch (err) {
             report(err);
           }
-        })();
+        });
         return true;
       },
       handleDrop(view, event) {
@@ -373,11 +384,11 @@ function Visual({
             left: event.clientX,
             top: event.clientY,
           });
-          void (async () => {
+          queueImage(async () => {
             let insertAt = hit?.pos;
             for (const file of images) {
               try {
-                const src = await readImageDataUrl(file);
+                const src = await storeImage(await readImageDataUrl(file));
                 if (
                   view.isDestroyed ||
                   useWorkspace.getState().current?.id !== noteId
@@ -401,7 +412,7 @@ function Visual({
                 report(err);
               }
             }
-          })();
+          });
         }
         return true;
       },
@@ -414,6 +425,8 @@ function Visual({
       },
     },
     onUpdate: ({ editor }) => {
+      if (editor.isDestroyed || useWorkspace.getState().current?.id !== noteId)
+        return;
       try {
         const bodyMarkdown = source(editor.getJSON());
         useWorkspace.setState({ blocked: false });
@@ -492,32 +505,73 @@ export function Editor({
     if (!clean) return;
     void updateTags([...noteTags, clean]);
   };
+  // Keep a single parsed document per mounted note. Returning from Markdown
+  // reuses the validation result instead of parsing and stringifying twice.
+  const parsed = useRef<{
+    text: string;
+    doc: ReturnType<typeof visual>;
+  } | null>(null);
+  function parseOnce(text: string) {
+    if (parsed.current?.text !== text)
+      parsed.current = { text, doc: visual(text) };
+    return parsed.current.doc;
+  }
   const doc = useMemo(() => {
-    if (prefs.editorMode === "markdown") return null;
+    if (prefs.editorMode === "markdown" || trashed) return null;
     try {
-      return visual(note.bodyMarkdown);
+      return parseOnce(note.bodyMarkdown);
     } catch {
       return null;
     }
-  }, [note.id, prefs.editorMode, retry]);
-  const words = useMemo(
-    () => plain(note.bodyMarkdown).match(/[\p{L}\p{N}]+/gu)?.length ?? 0,
-    [note.bodyMarkdown],
-  );
+  }, [note.id, prefs.editorMode, retry, trashed]);
+  const [words, setWords] = useState(0);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const body = note.bodyMarkdown.replace(/data:image\/[^)\s]+/gi, "");
+      setWords(plain(body).match(/[\p{L}\p{N}]+/gu)?.length ?? 0);
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [note.bodyMarkdown]);
   function mode(visualMode: boolean) {
-    if (blocked) return;
-    if (visualMode) {
-      try {
-        visual(note.bodyMarkdown);
-      } catch {
-        setReason(true);
-        return;
+    if (blocked || trashed || visualMode === !!doc) return;
+    function switchMode() {
+      const state = useWorkspace.getState();
+      const current = state.current;
+      if (state.blocked || current?.id !== note.id) return;
+      if (visualMode) {
+        try {
+          parseOnce(current.bodyMarkdown);
+        } catch {
+          setReason(true);
+          return;
+        }
       }
+      setReason(false);
+      if (visualMode && state.prefs.editorMode === "visual")
+        refresh((v) => v + 1);
+      else prefer({ editorMode: visualMode ? "visual" : "markdown" });
     }
-    setReason(false);
-    if (visualMode && !doc && prefs.editorMode === "visual") {
-      refresh((v) => v + 1);
-    } else prefer({ editorMode: visualMode ? "visual" : "markdown" });
+    if (
+      processingImages() ||
+      (!visualMode && note.bodyMarkdown.includes("data:image/"))
+    ) {
+      void run(async () => {
+        const value = useWorkspace.getState().current;
+        if (!visualMode && value?.id === note.id) {
+          try {
+            const bodyMarkdown = await extractImages(
+              value.bodyMarkdown,
+              storeImage,
+            );
+            if (bodyMarkdown !== value.bodyMarkdown) edit({ bodyMarkdown });
+          } catch (error) {
+            // Keep the original source editable if conversion cannot be completed.
+            report(error);
+          }
+        }
+        switchMode();
+      });
+    } else switchMode();
   }
   const title = note.title.trim() || t.untitled;
   useEffect(() => {
@@ -745,10 +799,18 @@ export function Editor({
       )}
       <footer className={styles.footer}>
         <div className={styles.modes}>
-          <button aria-pressed={!!doc} onClick={() => mode(true)}>
+          <button
+            data-editor-mode="visual"
+            aria-pressed={!!doc}
+            onClick={() => mode(true)}
+          >
             <Eye /> {t.visualMode}
           </button>
-          <button aria-pressed={!doc} onClick={() => mode(false)}>
+          <button
+            data-editor-mode="markdown"
+            aria-pressed={!doc}
+            onClick={() => mode(false)}
+          >
             <Code /> {t.markdownMode}
           </button>
         </div>

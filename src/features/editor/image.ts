@@ -11,7 +11,7 @@ const ALLOWED_TYPES = new Set([
   "image/gif",
 ]);
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
-const MAX_DATA_URL_LENGTH = 5 * 1024 * 1024;
+const MAX_DATA_URL_LENGTH = Math.ceil(MAX_IMAGE_BYTES / 3) * 4 + 32;
 const MAX_EDGE_PX = 1920;
 
 const msg = () => getMessages(useWorkspace.getState().prefs.language);
@@ -138,7 +138,7 @@ export async function readImageDataUrl(file: Blob): Promise<string> {
     throw new Error(t.imageInvalidFormat);
   }
   if (finalUrl.length > MAX_DATA_URL_LENGTH) {
-    throw new Error(t.imageTooLargeEmbed);
+    throw new Error(t.imageTooLargeRaw);
   }
   return finalUrl;
 }
@@ -156,7 +156,7 @@ export async function readNativeClipboardImage(): Promise<string | null> {
     throw new Error(t.imageInvalidFormat);
   }
   if (finalUrl.length > MAX_DATA_URL_LENGTH) {
-    throw new Error(t.imageTooLargeEmbed);
+    throw new Error(t.imageTooLargeRaw);
   }
   return finalUrl;
 }

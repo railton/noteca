@@ -58,6 +58,16 @@ const ptBR = {
   save: "Salvar",
   create: "Criar",
   rename: "Renomear",
+  selectedCount: (n: number) =>
+    n === 1 ? "1 selecionada" : n + " selecionadas",
+  moved: (n: number, name: string) =>
+    (n === 1 ? "1 nota movida para " : n + " notas movidas para ") + name,
+  trashSelection: (n: number) =>
+    n === 1
+      ? "Mover esta nota para a lixeira?"
+      : "Mover " + n + " notas para a lixeira?",
+  trashedCount: (n: number) =>
+    n === 1 ? "Nota na lixeira" : n + " notas na lixeira",
   move: "Mover",
   delete: "Excluir",
   retry: "Tentar novamente",
@@ -186,8 +196,6 @@ const ptBR = {
   imageEmpty: "A imagem da área de transferência está vazia.",
   imageTooLargeRaw: "A imagem excede o limite de 10 MB.",
   imageInvalidFormat: "Formato de imagem inválido.",
-  imageTooLargeEmbed:
-    "A imagem é muito grande para incorporar na nota. Reduza a resolução e tente novamente.",
   // Phase 4 — Organization & History
   featuresTitle: "Recursos opcionais",
   featuresDesc:
@@ -299,6 +307,13 @@ const en: Messages = {
   save: "Save",
   create: "Create",
   rename: "Rename",
+  selectedCount: (n: number) => n + " selected",
+  moved: (n: number, name: string) =>
+    (n === 1 ? "1 note moved to " : n + " notes moved to ") + name,
+  trashSelection: (n: number) =>
+    n === 1 ? "Move this note to trash?" : "Move " + n + " notes to trash?",
+  trashedCount: (n: number) =>
+    n === 1 ? "Note moved to trash" : n + " notes moved to trash",
   move: "Move",
   delete: "Delete",
   retry: "Try again",
@@ -427,8 +442,6 @@ const en: Messages = {
   imageEmpty: "The clipboard image is empty.",
   imageTooLargeRaw: "The image exceeds the 10 MB limit.",
   imageInvalidFormat: "Invalid image format.",
-  imageTooLargeEmbed:
-    "The image is too large to embed in the note. Reduce its resolution and try again.",
   // Phase 4 — Organization & History
   featuresTitle: "Optional features",
   featuresDesc:

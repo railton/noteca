@@ -121,7 +121,7 @@ Cada release acompanha o arquivo `SHA256SUMS` para verificação de integridade 
 
 - **Localizar e substituir** funciona no Visual e no Markdown. Busca texto literal sem distinguir maiúsculas. No Visual, considera apenas o texto de cada bloco ou célula. No Markdown, a busca inclui a sintaxe do documento. Use Desfazer para reverter uma substituição.
 - **Menu contextual** no Visual com o botão direito. Em tabelas, permite inserir e excluir linhas e colunas. A primeira linha é o cabeçalho. Para acessar o menu do sistema, use Shift com o clique direito quando o WebView permitir.
-- **Imagens** podem ser selecionadas para definir largura de 25%, 50%, 75%, 100% ou original. A imagem original permanece incorporada no Markdown.
+- **Imagens** podem ser selecionadas para definir largura de 25%, 50%, 75%, 100% ou original. A partir da 0.1.5, novas colagens usam arquivos locais e referências relativas.
 - **Configurações** permitem escolher a família da fonte do Visual, definir o tamanho entre 12 e 24 px e ativar a ortografia do sistema no Visual. A disponibilidade das correções depende do WebView e dos dicionários instalados.
 - **PDF** pelo botão da impressora ou Ctrl+P. Escolha a saída PDF no diálogo do sistema. Se o Visual não representar o documento, a impressão preserva a fonte Markdown.
 - **Importar Markdown** aceita vários arquivos `.md` UTF-8 na mesma seleção. O lote cria novas notas no projeto e é revertido por inteiro em caso de erro. A opção **Duplicar nota** copia o título e o conteúdo para uma nova nota editável.
@@ -146,7 +146,17 @@ As sete cópias automáticas mais recentes ficam na subpasta `backups` ao lado d
 
 ## Roadmap
 
-### 0.1.4
+### 0.1.5 candidata local
+
+- Arraste uma nota diretamente da lista para um projeto, mesmo que outra nota esteja aberta. O projeto de origem permanece visível. A notificação oferece **Desfazer** por 15 segundos.
+- Use Ctrl+clique para alternar a seleção ou Shift+clique para marcar um intervalo. Arraste o grupo ou use **Mover** na barra de seleção. A lixeira exige confirmação. Esc cancela a seleção.
+- O tamanho, a posição e o estado maximizado da janela são restaurados ao abrir.
+- Imagens coladas ficam na pasta `images` ao lado de `noteca.sqlite3`. O Markdown mostra o caminho relativo. Ao alternar do Visual para o Markdown, imagens embutidas compatíveis são convertidas em arquivos. A nota original permanece disponível se a conversão falhar.
+- Ao exportar uma nota com imagens locais, leve o arquivo `.md` **e a pasta `images`**. O backup JSON inclui as imagens referenciadas pelas notas e pelo histórico. Restaure backups com imagens locais na versão 0.1.5 ou superior. Os arquivos permanecem sem criptografia.
+
+[Arraste individual](docs/screenshots/arraste-light.png) · [Seleção múltipla](docs/screenshots/selecao-dark.png)
+
+### 0.1.4 publicada
 
 - Selecione uma imagem no Visual e arraste horizontalmente para ajustar a largura entre 10% e 100%. Os botões de tamanhos predefinidos continuam disponíveis.
 - Arraste a borda de uma coluna para mudar sua largura. O Markdown guarda essas medidas em um comentário antes da tabela. Remover o comentário devolve as larguras automáticas.

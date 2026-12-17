@@ -18,6 +18,7 @@ type Command = {
     string,
   ];
   create: [{ project: string; title: string; body: string }, string];
+  batch: [{ changes: Change[] }, null];
   move: [{ id: string; project: string }, null];
   deleteNote: [{ id: string }, null];
   trashNote: [{ id: string }, null];
@@ -69,3 +70,7 @@ export const installUpdate = () =>
   });
 export const openReleases = () =>
   invoke<boolean>("request", { input: { kind: "openReleases" } });
+
+export type Change = { id: string; from: string | null; to: string | null };
+export const storeImage = (url: string) =>
+  invoke<string>("request", { input: { kind: "storeImage", url } });

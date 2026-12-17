@@ -16,10 +16,27 @@ test.beforeEach(async ({ page }) => {
     };
     Object.assign(window, {
       __TAURI_INTERNALS__: {
+        convertFileSrc: (name: string) =>
+          sessionStorage.getItem("images/" + name),
         invoke: async (
           _: string,
-          { input }: { input: { kind?: string; action?: Row } },
+          { input }: { input: { kind?: string; action?: Row; url?: string } },
         ) => {
+          if (input.kind === "storeImage") {
+            const url = input.url!;
+            const hash = await crypto.subtle.digest(
+              "SHA-256",
+              new TextEncoder().encode(url),
+            );
+            const name =
+              "images/" +
+              Array.from(new Uint8Array(hash), (n) =>
+                n.toString(16).padStart(2, "0"),
+              ).join("") +
+              ".png";
+            sessionStorage.setItem(name, url);
+            return name;
+          }
           if (input.kind === "clipboardImage") return null;
           if (input.kind === "autoBackup")
             return {
@@ -127,6 +144,15 @@ test.beforeEach(async ({ page }) => {
               persist();
               return nid;
             }
+            case "batch": {
+              for (const change of a.changes as Row[]) {
+                const target = notes.find((n) => n.id === change.id)!;
+                if (change.to) target.projectId = change.to;
+                target.deletedAt = change.to ? null : date;
+              }
+              persist();
+              return null;
+            }
             case "favorite": {
               const target = notes.find((n) => n.id === a.id);
               if (target) target.favorite = !!a.favorite;
@@ -207,18 +233,19 @@ test.beforeEach(async ({ page }) => {
               persist();
               return date;
             }
-            case "write":
+            case "write": {
+              const target = notes.find((n) => n.id === a.id)!;
               if (!a.draft) {
-                if (notes[0].bodyMarkdown && notes[0].bodyMarkdown !== a.body) {
+                if (target.bodyMarkdown && target.bodyMarkdown !== a.body) {
                   versions.unshift({
                     id: "v-" + versions.length,
-                    noteId: notes[0].id,
-                    title: notes[0].title,
-                    bodyMarkdown: notes[0].bodyMarkdown,
+                    noteId: target.id,
+                    title: target.title,
+                    bodyMarkdown: target.bodyMarkdown,
                     createdAt: date,
                   });
                 }
-                Object.assign(notes[0], {
+                Object.assign(target, {
                   title: a.title,
                   bodyMarkdown: a.body,
                   updatedAt: date,
@@ -227,6 +254,7 @@ test.beforeEach(async ({ page }) => {
                 persist();
               }
               return date;
+            }
             case "search":
               return notes.map((n) => ({ id: n.id, snippet: n.bodyMarkdown }));
             default:
@@ -403,7 +431,7 @@ test("colar imagem capturada no editor visual, alternar modo e persistir", async
   await expect(page.getByText("Salvo localmente")).toBeVisible();
   await page.getByRole("button", { name: "Markdown", exact: true }).click();
   await expect(page.locator(".cm-content")).toContainText(
-    "![Imagem colada](data:image/",
+    "![Imagem colada](images/",
   );
   await page.getByRole("button", { name: "Visual", exact: true }).click();
   await expect(img).toBeVisible();
@@ -570,9 +598,7 @@ test("auto-updater: notificação discreta, diálogo de atualização e toggle e
   await page.getByRole("button", { name: "Fechar" }).click();
 });
 
-test("painéis com conteúdo, ferramentas e rodapé nos dois temas", async ({
-  page,
-}, info) => {
+async function seedPanels(page: import("@playwright/test").Page) {
   await page.evaluate(() => {
     const projectNames = ["Produto", "Pessoal", "Estudos", "Trabalho"];
     const projects = projectNames.map((name, i) => ({
@@ -603,6 +629,11 @@ test("painéis com conteúdo, ferramentas e rodapé nos dois temas", async ({
       JSON.stringify({ lastProjectId: "p", lastNoteId: "n" }),
     );
   });
+}
+test("painéis com conteúdo, ferramentas e rodapé nos dois temas", async ({
+  page,
+}, info) => {
+  await seedPanels(page);
   for (const theme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: theme });
     await page.reload();
@@ -852,4 +883,224 @@ test("retoma o cursor e a rolagem no Markdown", async ({ page }) => {
   await editor.focus();
   await page.keyboard.insertText("Fim ");
   await expect(editor).toContainText("Fim Item 199");
+});
+test("seleção múltipla, arraste e desfazer nos dois temas", async ({
+  page,
+}, info) => {
+  await seedPanels(page);
+  for (const theme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    await page
+      .locator("strong")
+      .filter({ hasText: "Planejamento da semana" })
+      .first()
+      .click();
+    await expect(page.locator(".tiptap tr")).toHaveCount(4);
+    await page
+      .getByText("Reunião de design", { exact: true })
+      .click({ modifiers: ["Control"] });
+    await page
+      .getByText("Checklist de publicação", { exact: true })
+      .click({ modifiers: ["Control"] });
+    await expect(page.getByText("3 selecionadas")).toBeVisible();
+    const row = page.locator('[data-chosen="true"] button:first-child').first();
+    const target = page.getByRole("button", { name: /^Trabalho 0/ });
+    const from = (await row.boundingBox())!;
+    const to = (await target.boundingBox())!;
+    await page.mouse.move(from.x + 80, from.y + 22);
+    await page.mouse.down();
+    await page.mouse.move(to.x + 15, to.y + 8, { steps: 14 });
+    await page.mouse.move(to.x + 20, to.y + 8);
+    await expect(page.locator('[data-drop="true"]')).toContainText("Trabalho");
+    await page.screenshot({
+      path: info.outputPath("selecao-" + theme + ".png"),
+    });
+    await page.mouse.up();
+    await expect(page.getByText("3 notas movidas para Trabalho")).toBeVisible();
+    await expect(
+      page.locator("h2").filter({ hasText: "Produto" }),
+    ).toBeVisible();
+    await page
+      .getByRole("status")
+      .getByRole("button", { name: "Desfazer" })
+      .click();
+    await expect(page.getByText("4 notas", { exact: true })).toBeVisible();
+  }
+});
+
+test("Shift seleciona intervalo, Esc cancela e a lixeira em lote permite desfazer", async ({
+  page,
+}) => {
+  await seedPanels(page);
+  await page.reload();
+  const end = page.getByText("Referências de pesquisa", { exact: true });
+  await end.click({ modifiers: ["Shift"] });
+  await expect(page.getByText("3 selecionadas")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("Nova nota")).toBeVisible();
+  await end.click({ modifiers: ["Shift"] });
+  const trash = page.getByRole("button", { name: "Mover para lixeira" });
+  page.once("dialog", (d) => d.dismiss());
+  await trash.click();
+  await expect(page.locator('[data-chosen="true"]')).toHaveCount(3);
+  page.once("dialog", (d) => d.accept());
+  await trash.click();
+  await expect(page.getByText("3 notas na lixeira")).toBeVisible();
+  await page
+    .getByRole("status")
+    .getByRole("button", { name: "Desfazer" })
+    .click();
+  await expect(page.getByText("4 notas", { exact: true })).toBeVisible();
+});
+
+test("arrasta nota com alteração pendente e mantém edição após recarregar", async ({
+  page,
+}) => {
+  await seedPanels(page);
+  await page.reload();
+  const editor = page.locator(".tiptap");
+  await editor.locator("p").first().click();
+  await page.keyboard.press("Home");
+  await page.keyboard.insertText("Pendente ");
+  const first = page
+    .locator("strong")
+    .filter({ hasText: "Planejamento da semana" })
+    .first();
+  await first.dragTo(page.getByRole("button", { name: /^Produto 4/ }));
+  await expect(page.getByText("4 notas", { exact: true })).toBeVisible();
+  await first.dragTo(page.getByRole("button", { name: /^Trabalho 0/ }));
+  await expect(page.getByText("1 nota movida para Trabalho")).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: /^Trabalho 1/ }).click();
+  await expect(editor).toContainText("Pendente");
+});
+
+test("alternância repetida preserva tabela, imagem e edições sem travar", async ({
+  page,
+}, info) => {
+  test.setTimeout(60000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await seedPanels(page);
+  await page.reload();
+  const visual = page.locator(".tiptap"),
+    md = page.locator(".cm-content");
+  await visual.locator("p").first().click();
+  await page.keyboard.press("Home");
+  await page.keyboard.insertText("Edição rápida ");
+  const start = Date.now();
+  for (let i = 0; i < 20; i++) {
+    await page.keyboard.press("Control+Shift+m");
+    await expect(md).toHaveCount(1);
+    await expect(visual).toHaveCount(0);
+    await expect(md).toContainText("Edição rápida");
+    if (i === 0) {
+      await md.click();
+      await page.keyboard.press("Control+End");
+      await page.keyboard.insertText("\n\nNova linha ");
+      await md.evaluate((el) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 1920;
+        canvas.height = 1080;
+        const ctx = canvas.getContext("2d")!;
+        ctx.fillStyle = "#6545cc";
+        ctx.fillRect(0, 0, 1920, 1080);
+        const raw = atob(canvas.toDataURL().split(",")[1]);
+        const clip = new DataTransfer();
+        clip.items.add(
+          new File([Uint8Array.from(raw, (c) => c.charCodeAt(0))], "foto.png", {
+            type: "image/png",
+          }),
+        );
+        el.dispatchEvent(
+          new ClipboardEvent("paste", {
+            bubbles: true,
+            cancelable: true,
+            clipboardData: clip,
+          }),
+        );
+      });
+    }
+    await page.keyboard.press("Control+Shift+m");
+    await expect(visual.locator("tr")).toHaveCount(4);
+    await expect(visual.locator("img[src]")).toHaveCount(1);
+    await expect(md).toHaveCount(0);
+    await expect(visual).toContainText("Nova linha");
+  }
+  await info.attach("40 trocas", {
+    body: String(Date.now() - start) + " ms com asserções",
+    contentType: "text/plain",
+  });
+  await visual.locator("p").first().click();
+  await page.keyboard.press("Home");
+  await page.keyboard.insertText("Final ");
+  await expect(page.getByText("Salvo localmente")).toBeVisible();
+  await page.reload();
+  await expect(visual).toContainText("Final Edição rápida");
+  await expect(visual.locator("img[src]")).toBeVisible();
+  await expect(visual.locator("tr")).toHaveCount(4);
+  expect(errors).toEqual([]);
+});
+
+test("Markdown incompatível preserva a fonte após tentativas rápidas e permite correção", async ({
+  page,
+}) => {
+  const md = page.locator(".cm-content");
+  await page.keyboard.press("Control+Shift+m");
+  await md.click();
+  await page.keyboard.insertText("Texto\n\n<iframe>não executar</iframe>");
+  for (let i = 0; i < 8; i++) await page.keyboard.press("Control+Shift+m");
+  await expect(page.getByText(/Conteúdo incompatível/)).toBeVisible();
+  await expect(md).toContainText("<iframe>");
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await md.click();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.insertText("**Corrigido**");
+  await page.keyboard.press("Control+Shift+m");
+  await expect(page.locator(".tiptap strong")).toHaveText("Corrigido");
+});
+
+test("arraste direto de uma nota fechada não interrompe a edição atual", async ({
+  page,
+}) => {
+  await seedPanels(page);
+  await page.reload();
+  const editor = page.locator(".tiptap");
+  await editor.locator("p").first().click();
+  await page.keyboard.press("Home");
+  await page.keyboard.insertText("Continuar");
+  await page
+    .getByText("Reunião de design", { exact: true })
+    .dragTo(page.getByRole("button", { name: /^Trabalho 0/ }));
+  await expect(page.getByText("1 nota movida para Trabalho")).toBeVisible();
+  await expect(page.getByText("Nova nota")).toBeVisible();
+  await expect(page.getByLabel("Título da nota")).toHaveValue(
+    "Planejamento da semana",
+  );
+  await expect(editor).toBeFocused();
+  await page.keyboard.insertText(" aqui ");
+  await expect(editor).toContainText("Continuar aqui Pontos");
+  await expect(page.getByText("Salvo localmente")).toBeVisible();
+  await page.reload();
+  await expect(editor).toContainText("Continuar aqui Pontos");
+  await expect(page.getByRole("button", { name: /^Trabalho 1/ })).toBeVisible();
+});
+
+test("sequência rápida de atalhos durante carregamento do Markdown mantém um único editor", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const editor = page.locator(".tiptap");
+  await editor.fill("Texto antes das trocas");
+  for (let i = 0; i < 30; i++) await page.keyboard.press("Control+Shift+m");
+  await expect(editor).toHaveCount(1);
+  await expect(page.locator(".cm-editor")).toHaveCount(0);
+  await expect(editor).toContainText("Texto antes das trocas");
+  await expect(page.getByText("Salvo localmente")).toBeVisible();
+  await page.reload();
+  await expect(editor).toContainText("Texto antes das trocas");
+  expect(errors).toEqual([]);
 });
