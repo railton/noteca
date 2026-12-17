@@ -11,11 +11,11 @@ jobs:
   linux:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
       - name: Verificar no container
         run: ./scripts/docker-build.sh check
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: telas-Linux
           path: artifacts/check/test-results/
@@ -28,7 +28,7 @@ jobs:
           cd "$RUNNER_TEMP"
           "${image[0]}" --appimage-extract >/dev/null
           test -x squashfs-root/AppRun
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: locks-Linux
           path: build/linux/locks/
@@ -41,7 +41,7 @@ jobs:
             image=(build/linux/Noteca-*-x86_64.AppImage)
             npx --yes @tauri-apps/cli@2 signer sign "${image[0]}"
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: instaladores-Linux
           if-no-files-found: error
@@ -54,8 +54,8 @@ jobs:
   windows-cross:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
       - name: Testar scripts e coleta de pacotes
         run: sh tests/build-scripts.sh
       - name: Gerar instalador NSIS em Linux
@@ -65,7 +65,7 @@ jobs:
         run: |
           sha256sum -c SHA256SUMS
           file *.exe | grep -F 'PE32'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: cross-NSIS
           if-no-files-found: error
@@ -75,9 +75,9 @@ jobs:
   windows:
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - uses: dtolnay/rust-toolchain@stable
@@ -88,7 +88,7 @@ jobs:
         run: |
           if test -f pnpm-lock.yaml; then pnpm install --frozen-lockfile; else pnpm install --no-frozen-lockfile; fi
           if ! test -f src-tauri/Cargo.lock; then cargo generate-lockfile --manifest-path src-tauri/Cargo.toml; fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: locks-${{ runner.os }}
           path: |
@@ -100,7 +100,7 @@ jobs:
       - run: pnpm test
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: telas-${{ runner.os }}
@@ -135,7 +135,7 @@ jobs:
           if [ -f "${msi[0]}.sig" ]; then
             cp "${msi[0]}.sig" "build/windows/Noteca-${version}-x64.msi.sig"
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: instaladores-${{ runner.os }}
           if-no-files-found: error
@@ -155,8 +155,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: instaladores-*
           path: pacotes

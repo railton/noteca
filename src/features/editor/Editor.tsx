@@ -18,6 +18,7 @@ import { ContextTools, TableTools } from "./ContextTools";
 import { printNote } from "./print";
 import { TableDialog } from "./TableDialog";
 import { HistoryDialog } from "./HistoryDialog";
+import { Select } from "../../components/Select";
 import {
   Bold,
   Italic,
@@ -167,23 +168,25 @@ function Toolbar({ editor: e }: { editor: Tip }) {
       >
         <Redo2 />
       </button>
-      <select
-        aria-label={t.textStyle}
+      <Select
+        variant="compact"
+        align="left"
+        ariaLabel={t.textStyle}
+        minListWidth={128}
         disabled={inCell || e.isActive("codeBlock")}
-        value={e.getAttributes("heading").level ?? 0}
-        onChange={(ev) => {
-          const level = Number(ev.target.value) as 1 | 2 | 3 | 4 | 5 | 6;
-          if (level) chain().setHeading({ level }).run();
+        value={Number(e.getAttributes("heading").level ?? 0)}
+        options={[
+          { value: 0, label: t.textNormal },
+          ...[1, 2, 3, 4, 5, 6].map((i) => ({ value: i, label: `H${i}` })),
+        ]}
+        onChange={(level) => {
+          if (level)
+            chain()
+              .setHeading({ level: level as 1 | 2 | 3 | 4 | 5 | 6 })
+              .run();
           else chain().setParagraph().run();
         }}
-      >
-        <option value={0}>{t.textNormal}</option>
-        {[1, 2, 3, 4, 5, 6].map((i) => (
-          <option key={i} value={i}>
-            H{i}
-          </option>
-        ))}
-      </select>
+      />
       {buttons.slice(0, 3)}
       <div className={styles.lists}>{buttons.slice(3, 6)}</div>
       <div className={styles.extra}>{buttons.slice(6)}</div>

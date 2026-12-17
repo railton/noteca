@@ -25,6 +25,7 @@ export function useNoteSelection(
   const { t } = useI18n();
   const [ids, setIds] = useState<string[]>([]);
   const [last, setLast] = useState<{ changes: Change[]; label: string }>();
+  const [pauseNotice, setPauseNotice] = useState(false);
   const generation = useWorkspace((s) => s.generation);
   useEffect(() => setLast(undefined), [generation]);
   const notes = useWorkspace((s) => s.notes);
@@ -62,9 +63,51 @@ export function useNoteSelection(
     drag.current = [];
   }, [scope]);
   useEffect(() => {
-    if (!last) return;
+    setPauseNotice(false);
+  }, [last]);
+  useEffect(() => {
+    if (!last || pauseNotice) return;
     const timer = window.setTimeout(() => setLast(undefined), 15000);
     return () => clearTimeout(timer);
+  }, [last, pauseNotice]);
+  useEffect(() => {
+    if (!last) return;
+    const onUndoKey = (e: KeyboardEvent) => {
+      if (
+        e.defaultPrevented ||
+        e.altKey ||
+        e.shiftKey ||
+        !(e.ctrlKey || e.metaKey) ||
+        e.key.toLowerCase() !== "z"
+      )
+        return;
+      if (
+        useWorkspace.getState().busy ||
+        document.querySelector("dialog[open]")
+      )
+        return;
+      const active = document.activeElement;
+      if (
+        active instanceof HTMLElement &&
+        (active.tagName === "INPUT" ||
+          active.tagName === "TEXTAREA" ||
+          active.isContentEditable ||
+          active.closest(
+            ".tiptap,.cm-editor,.ProseMirror,[contenteditable='true']",
+          ))
+      )
+        return;
+      e.preventDefault();
+      void apply(
+        last.changes.map(({ id, from, to }) => ({
+          id,
+          from: to,
+          to: from,
+        })),
+      );
+    };
+    window.addEventListener("keydown", onUndoKey);
+    return () => window.removeEventListener("keydown", onUndoKey);
   }, [last]);
   useEffect(() => {
     if (!ids.length) return;
@@ -190,9 +233,20 @@ export function useNoteSelection(
     </div>
   );
   const notice = last && (
-    <div role="status" className={css.batchNotice}>
+    <div
+      role="status"
+      className={css.batchNotice}
+      onMouseEnter={() => setPauseNotice(true)}
+      onMouseLeave={() => setPauseNotice(false)}
+      onFocus={() => setPauseNotice(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+          setPauseNotice(false);
+      }}
+    >
       {last.label}
       <button
+        title={t.undo + " · Ctrl+Z"}
         onClick={() =>
           apply(
             last.changes.map(({ id, from, to }) => ({

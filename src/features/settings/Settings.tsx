@@ -1,14 +1,17 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import { useBackup } from "../../stores/backup";
 import { Dialog } from "../../components/Dialog";
+import { Select } from "../../components/Select";
 import { file, type Problem, type StorageInfo } from "../../repositories/local";
 import {
+  flush,
   prefer,
   run,
   report,
   reload,
   resolveFeatures,
   useWorkspace,
+  waitPreferences,
 } from "../../stores/workspace";
 import {
   checkForUpdates,
@@ -17,9 +20,10 @@ import {
   useUpdater,
 } from "../../stores/updater";
 import { useI18n } from "../../i18n/useI18n";
-import type { FeatureFlags } from "../../types";
+import type { FeatureFlags, TrayInfo } from "../../types";
 import { ThemeSelect } from "./ThemeSelect";
 import { LanguageSelect } from "./LanguageSelect";
+import { captureShortcut } from "./shortcut";
 import styles from "./settings.module.css";
 
 function bytes(n: number) {
@@ -36,9 +40,13 @@ function bytes(n: number) {
 function Usage() {
   const { t } = useI18n();
   const [info, setInfo] = useState<StorageInfo>();
+  const [confirmClean, setConfirmClean] = useState(false);
+  const [cleanStatus, setCleanStatus] = useState("");
   useEffect(() => {
     let active = true;
-    void Promise.resolve(file("storageInfo"))
+    void flush()
+      .catch(() => {})
+      .then(() => Promise.resolve(file("storageInfo")))
       .then((data) => {
         if (active && data) setInfo(data);
       })
@@ -57,9 +65,56 @@ function Usage() {
         <p>
           {t.unusedImages} ({info.unused}) · {bytes(info.unusedBytes)}
         </p>
-        <button type="button" onClick={() => file("openData").catch(report)}>
-          {t.openData}
-        </button>
+        <div className={styles.actionRow}>
+          <button type="button" onClick={() => file("openData").catch(report)}>
+            {t.openData}
+          </button>
+          {info.unused > 0 && !confirmClean && (
+            <button
+              type="button"
+              onClick={() => {
+                setCleanStatus("");
+                setConfirmClean(true);
+              }}
+            >
+              {t.cleanUnusedImages}
+            </button>
+          )}
+          {cleanStatus && <small role="status">{cleanStatus}</small>}
+        </div>
+        {confirmClean && info.unused > 0 && (
+          <div className={styles.restoreBox}>
+            <p>{t.cleanUnusedConfirm(info.unused, bytes(info.unusedBytes))}</p>
+            <div className="row">
+              <button type="button" onClick={() => setConfirmClean(false)}>
+                {t.cancel}
+              </button>
+              <button
+                type="button"
+                className="destructive"
+                onClick={() =>
+                  run(async () => {
+                    const res = await file("cleanUnusedImages");
+                    setConfirmClean(false);
+                    if (res?.storage) setInfo(res.storage);
+                    if (res) {
+                      setCleanStatus(
+                        res.failed > 0
+                          ? t.cleanUnusedPartial(res.removed, res.failed)
+                          : t.cleanUnusedDone(
+                              res.removed,
+                              bytes(res.freedBytes),
+                            ),
+                      );
+                    }
+                  })
+                }
+              >
+                {t.cleanUnusedAction}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     )
   );
@@ -79,6 +134,173 @@ function Issues({ issues }: { issues: Problem[] }) {
     </div>
   );
 }
+function TraySettings() {
+  const { t } = useI18n();
+  const prefs = useWorkspace((s) => s.prefs);
+  const shortcutId = useId();
+  const [info, setInfo] = useState<TrayInfo>();
+  const [copied, setCopied] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [invalidHint, setInvalidHint] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void waitPreferences()
+      .then(() => Promise.resolve(file("trayInfo")))
+      .then((data) => {
+        if (active && data) setInfo(data);
+      })
+      .catch(report);
+    return () => {
+      active = false;
+    };
+  }, [
+    prefs.trayMinimize,
+    prefs.trayClose,
+    prefs.trayStartHidden,
+    prefs.globalShortcut,
+    prefs.language,
+  ]);
+
+  useEffect(() => {
+    setCopied(false);
+  }, [info?.toggleCommand]);
+
+  const available = info?.trayAvailable ?? false;
+  const currentShortcut = prefs.globalShortcut ?? "";
+
+  return (
+    <section className={styles.section}>
+      <div className={styles.sectionHead}>
+        <h3>{t.trayTitle}</h3>
+      </div>
+      <p>{t.trayDesc}</p>
+      <div className={styles.twoCol}>
+        <label className={styles.toggle}>
+          <input
+            type="checkbox"
+            role="switch"
+            disabled={!available}
+            checked={available && !!prefs.trayMinimize}
+            onChange={(e) => prefer({ trayMinimize: e.target.checked })}
+          />
+          <span>{t.trayMinimize}</span>
+        </label>
+        <label className={styles.toggle}>
+          <input
+            type="checkbox"
+            role="switch"
+            disabled={!available}
+            checked={available && !!prefs.trayClose}
+            onChange={(e) => prefer({ trayClose: e.target.checked })}
+          />
+          <span>{t.trayClose}</span>
+        </label>
+      </div>
+      <label className={styles.toggle}>
+        <input
+          type="checkbox"
+          role="switch"
+          disabled={!available}
+          checked={available && !!prefs.trayStartHidden}
+          onChange={(e) => prefer({ trayStartHidden: e.target.checked })}
+        />
+        <span>{t.trayStartHidden}</span>
+      </label>
+      {info && !info.trayAvailable && <p>{t.trayUnavailable}</p>}
+      {info?.wayland ? (
+        <>
+          <p>{t.globalShortcutWayland}</p>
+          <div className={styles.commandBox}>
+            <code>{info.toggleCommand}</code>
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard
+                  ?.writeText(info.toggleCommand)
+                  .then(() => setCopied(true))
+                  .catch(report);
+              }}
+            >
+              {copied ? t.commandCopied : t.copyCommand}
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className={styles.shortcutField}>
+          <label
+            id={shortcutId + "-label"}
+            htmlFor={shortcutId}
+            className={styles.shortcutLabel}
+          >
+            {t.globalShortcutLabel}
+          </label>
+          <div className={styles.shortcutRow}>
+            <button
+              id={shortcutId}
+              type="button"
+              className={styles.shortcutCapture}
+              data-recording={recording || undefined}
+              aria-pressed={recording}
+              aria-labelledby={shortcutId + "-label"}
+              onClick={() => {
+                setInvalidHint(false);
+                setRecording((r) => !r);
+              }}
+              onBlur={() => setRecording(false)}
+              onKeyDown={(e) => {
+                if (!recording) return;
+                const result = captureShortcut(e);
+                if (result.kind === "ignore") return;
+                e.preventDefault();
+                e.stopPropagation();
+                if (result.kind === "cancel") {
+                  setRecording(false);
+                  setInvalidHint(false);
+                } else if (result.kind === "clear") {
+                  setRecording(false);
+                  setInvalidHint(false);
+                  prefer({ globalShortcut: "" });
+                } else if (result.kind === "invalid") {
+                  setInvalidHint(true);
+                } else {
+                  setRecording(false);
+                  setInvalidHint(false);
+                  prefer({ globalShortcut: result.shortcut });
+                }
+              }}
+            >
+              {recording ? (
+                <span>{t.shortcutRecording}</span>
+              ) : currentShortcut ? (
+                <kbd>{currentShortcut}</kbd>
+              ) : (
+                <span className={styles.shortcutMuted}>{t.shortcutEmpty}</span>
+              )}
+            </button>
+            {currentShortcut && (
+              <button
+                type="button"
+                onClick={() => {
+                  setRecording(false);
+                  setInvalidHint(false);
+                  prefer({ globalShortcut: "" });
+                }}
+              >
+                {t.shortcutClear}
+              </button>
+            )}
+          </div>
+          <p className={styles.shortcutHint}>
+            {invalidHint ? t.shortcutInvalid : t.shortcutRecordHint}
+          </p>
+          {info?.shortcutError && <p role="alert">{info.shortcutError}</p>}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function Settings({ close }: { close: () => void }) {
   const { t } = useI18n();
   const prefs = useWorkspace((s) => s.prefs);
@@ -151,34 +373,25 @@ export function Settings({ close }: { close: () => void }) {
             </h3>
           </div>
           <div className={styles.twoCol}>
-            <label>
-              {t.editorFont}
-              <select
-                value={prefs.fontFamily ?? "system"}
-                onChange={(e) =>
-                  prefer({
-                    fontFamily: e.target.value as "system" | "mono" | "serif",
-                  })
-                }
-              >
-                <option value="system">{t.sans}</option>
-                <option value="serif">{t.serif}</option>
-                <option value="mono">{t.mono}</option>
-              </select>
-            </label>
-            <label>
-              {t.fontSize}
-              <select
-                value={prefs.fontSize ?? 15}
-                onChange={(e) => prefer({ fontSize: Number(e.target.value) })}
-              >
-                {Array.from({ length: 13 }, (_, i) => (
-                  <option key={i} value={12 + i}>
-                    {12 + i} px
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Select
+              label={t.editorFont}
+              value={prefs.fontFamily ?? "system"}
+              options={[
+                { value: "system", label: t.sans },
+                { value: "serif", label: t.serif },
+                { value: "mono", label: t.mono },
+              ]}
+              onChange={(fontFamily) => prefer({ fontFamily })}
+            />
+            <Select
+              label={t.fontSize}
+              value={prefs.fontSize ?? 15}
+              options={Array.from({ length: 13 }, (_, i) => ({
+                value: 12 + i,
+                label: `${12 + i} px`,
+              }))}
+              onChange={(fontSize) => prefer({ fontSize })}
+            />
           </div>
           <label className={styles.toggle}>
             <input
@@ -213,6 +426,8 @@ export function Settings({ close }: { close: () => void }) {
             ))}
           </div>
         </section>
+
+        <TraySettings />
 
         <section className={styles.section}>
           <div className={styles.sectionHead}>
@@ -301,19 +516,15 @@ export function Settings({ close }: { close: () => void }) {
           </div>
           <p>{t.localStorageDesc}</p>
           <Usage />
-          <label>
-            {t.autoBackup}
-            <select
-              value={prefs.backupHours ?? 0}
-              onChange={(e) => prefer({ backupHours: Number(e.target.value) })}
-            >
-              {[0, 1, 6, 24, 168].map((hours, i) => (
-                <option key={hours} value={hours}>
-                  {t.intervals[i]}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Select
+            label={t.autoBackup}
+            value={prefs.backupHours ?? 0}
+            options={[0, 1, 6, 24, 168].map((hours, i) => ({
+              value: hours,
+              label: t.intervals[i],
+            }))}
+            onChange={(backupHours) => prefer({ backupHours })}
+          />
           <p>{t.backupDetails}</p>
           {!!prefs.backupHours && backup.saved && (
             <p role="status">

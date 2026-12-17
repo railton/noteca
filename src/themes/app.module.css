@@ -155,27 +155,6 @@
   font-size: 12px;
   margin-top: 3px;
 }
-.sort {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  position: relative;
-}
-.sort:hover {
-  background: var(--nt-surface);
-  border-radius: var(--nt-radius-control);
-}
-.sort select {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  width: 100%;
-  cursor: pointer;
-}
-.sort:focus-within {
-  outline: 2px solid var(--nt-focus);
-}
 .article {
   min-width: 0;
   flex: 1;
@@ -252,22 +231,30 @@
 }
 .batchNotice {
   position: fixed;
-  bottom: 52px;
-  left: 50%;
-  transform: translateX(-50%);
+  bottom: 62px;
+  right: 12px;
   z-index: 10;
-  padding: 6px 8px 6px 16px;
+  gap: 8px;
+  padding: 6px 8px 6px 14px;
   border: 1px solid var(--nt-border);
-  border-radius: 6px;
-  background: var(--nt-panel);
-  font-size: 14px;
-  max-width: 95vw;
+  border-radius: var(--nt-radius-panel);
+  background: var(--nt-surface);
+  font-size: 13px;
+  max-width: calc(100vw - 24px);
   overflow-wrap: anywhere;
-  box-shadow: 0 3px 12px #0001;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 18%);
 }
 .batchNotice button:first-child {
+  background: var(--nt-selected);
   color: var(--nt-selected-text);
   font-weight: 600;
+  padding: 4px 10px;
+  min-height: 28px;
+}
+@media (max-width: 719px) {
+  .batchNotice {
+    bottom: 58px;
+  }
 }
 .notes :global(.item)[data-chosen="true"] button:first-child > svg {
   fill: var(--nt-accent);

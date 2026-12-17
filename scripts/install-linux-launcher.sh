@@ -30,7 +30,12 @@ StartupWMClass=noteca
 Terminal=false
 Categories=Utility;TextEditor;
 Keywords=notas;Markdown;projetos;
+Actions=Toggle;
 X-Noteca-AppImage=true
+
+[Desktop Action Toggle]
+Name=Mostrar / ocultar Noteca
+Exec="$dir/$image" --toggle
 DESKTOP
 if command -v desktop-file-validate >/dev/null 2>&1; then
     desktop-file-validate noteca.desktop
@@ -47,6 +52,17 @@ fi
 mkdir -p "$apps" "$icons"
 install -m 644 noteca.png "$icons/noteca.png"
 install -m 644 noteca.desktop "$target"
+bin_dir="$HOME/.local/bin"
+bin_link="$bin_dir/noteca"
+if [ ! -e "$bin_link" ] && [ ! -L "$bin_link" ]; then
+    mkdir -p "$bin_dir"
+    ln -s "$dir/$image" "$bin_link"
+elif [ -L "$bin_link" ]; then
+    current_target=$(readlink "$bin_link" || true)
+    case "$current_target" in
+        */Noteca-*.AppImage) ln -sfn "$dir/$image" "$bin_link" ;;
+    esac
+fi
 if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database "$apps" 2>/dev/null || true
 fi

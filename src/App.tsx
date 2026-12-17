@@ -19,8 +19,10 @@ import {
   ArrowDownToLine,
 } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { listen } from "@tauri-apps/api/event";
 import { isTauri } from "@tauri-apps/api/core";
 import { Actions, type Modal } from "./components/Actions";
+import { Select } from "./components/Select";
 import { UpdateDialog } from "./features/updates/UpdateDialog";
 
 import { NoteList } from "./features/notes/Notes";
@@ -183,24 +185,57 @@ export function App() {
       });
     document.addEventListener("click", outside);
     let unlisten: (() => void) | undefined;
+    let unlistenQuit: (() => void) | undefined;
     if (isTauri()) {
       const w = getCurrentWindow();
       let closing = false;
-      w.onCloseRequested((e) => {
-        e.preventDefault();
+      let quitting = false;
+      const destroyWindow = () => {
         if (closing) return;
         closing = true;
-        void closeAfterWork(() => w.destroy()).finally(() => {
+        let done = false;
+        void closeAfterWork(async () => {
+          done = true;
+          await file("quit").catch(() => w.destroy());
+        }).finally(() => {
           closing = false;
+          if (!done && quitting) {
+            quitting = false;
+            void file("cancelQuit").catch(() => {});
+          }
         });
+      };
+      w.onCloseRequested((e) => {
+        e.preventDefault();
+        if (!quitting && useWorkspace.getState().prefs.trayClose) {
+          if (closing) return;
+          closing = true;
+          void closeAfterWork(async () => {
+            const hidden = await file("hideToTray");
+            if (!hidden) await file("quit").catch(() => w.destroy());
+          }).finally(() => {
+            closing = false;
+          });
+          return;
+        }
+        destroyWindow();
       })
         .then((fn) => {
           unlisten = fn;
         })
         .catch(report);
+      listen("noteca-quit", () => {
+        quitting = true;
+        destroyWindow();
+      })
+        .then((fn) => {
+          unlistenQuit = fn;
+        })
+        .catch(report);
     }
     return () => {
       unlisten?.();
+      unlistenQuit?.();
       media.onchange = null;
       window.onresize = null;
       document.removeEventListener("click", outside);
@@ -613,27 +648,24 @@ export function App() {
                             </button>
                           ) : null}
                           {activeView.kind !== "recents" && (
-                            <label className={css.sort} title={t.sortNotes}>
-                              <ArrowDownUp />
-                              <select
-                                aria-label={t.sortNotes}
-                                value={prefs.noteSort}
-                                onChange={(e) =>
-                                  prefer({
-                                    noteSort: e.target
-                                      .value as Prefs["noteSort"],
-                                  })
-                                }
-                              >
-                                <option value="updated-desc">
-                                  {t.sortUpdated}
-                                </option>
-                                <option value="created-desc">
-                                  {t.sortCreated}
-                                </option>
-                                <option value="title-asc">{t.sortTitle}</option>
-                              </select>
-                            </label>
+                            <Select
+                              variant="icon"
+                              align="right"
+                              ariaLabel={t.sortNotes}
+                              title={t.sortNotes}
+                              icon={<ArrowDownUp aria-hidden="true" />}
+                              value={prefs.noteSort ?? "updated-desc"}
+                              options={[
+                                { value: "updated-desc", label: t.sortUpdated },
+                                { value: "created-desc", label: t.sortCreated },
+                                { value: "title-asc", label: t.sortTitle },
+                              ]}
+                              onChange={(noteSort) =>
+                                prefer({
+                                  noteSort: noteSort as Prefs["noteSort"],
+                                })
+                              }
+                            />
                           )}
                         </div>
                       )}

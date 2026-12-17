@@ -146,6 +146,14 @@ As sete cópias automáticas mais recentes ficam na subpasta `backups` ao lado d
 
 ## Roadmap
 
+### 0.1.6 em desenvolvimento
+
+- **Bandeja do sistema (tray) e atalho global:** opções em Configurações para minimizar, ocultar ao fechar (X) ou iniciar oculto na bandeja (`--hidden`), menu rápido *Mostrar / ocultar Noteca* e *Sair* (salvando alterações pendentes), gravador de atalho global personalizado no Windows/Linux X11, flag `--toggle` para sessões Wayland e link estável `~/.local/bin/noteca` + ação `Toggle` no lançador Linux.
+- Barra de notificação **Desfazer** reposicionada para o canto inferior direito (acima de *Salvo localmente*), com superfície elevada, pausa do temporizador ao passar o mouse/foco e suporte a `Ctrl+Z` fora do editor.
+- Limpeza manual confirmada de imagens sem referência em **Configurações → Armazenamento local**, aguardando o flush de edições pendentes e preservando notas ativas, lixeira, rascunhos e histórico de versões.
+- Todos os seletores (`Tema`, `Idioma`, `Fonte`, `Tamanho`, `Backup automático`, `Ordenar notas`, `Estilo de texto`, `Linguagem do código` e diálogo `Mover nota`) unificados no mesmo componente acessível (`Select`) com acompanhamento de rolagem por teclado.
+- Divisão de chunks do frontend no Vite e atualização das GitHub Actions para o runtime Node 24.
+
 ### 0.1.5 publicada
 
 - Identidade visual atualizada para o Brand Kit v2 (*Proposta 2 — Notas empilhadas*), com novos SVGs claro/escuro, favicon e ícones desktop para Windows e Linux.

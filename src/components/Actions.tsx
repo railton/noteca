@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { Folder } from "lucide-react";
 import { Dialog } from "./Dialog";
+import { Select } from "./Select";
 import { Settings } from "../features/settings/Settings";
 import { exported } from "../features/editor/markdown";
 import { db, exportFile, type Change } from "../repositories/local";
@@ -238,16 +240,20 @@ export function Actions({
           ) : kind === "delete" ? (
             <p>{t.deleteConfirm(name, !!note, count)}</p>
           ) : kind === "move" ? (
-            <label>
-              {t.destinationProject}
-              <select value={target} onChange={(e) => move(e.target.value)}>
-                {alternatives.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} · {p.id.slice(0, 6)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Select
+              label={t.destinationProject}
+              value={target ?? ""}
+              options={alternatives.map((p) => ({
+                value: p.id,
+                label:
+                  p.name +
+                  (alternatives.filter((x) => x.name === p.name).length > 1
+                    ? ` · ${p.id.slice(0, 6)}`
+                    : ""),
+                icon: <Folder size={16} aria-hidden="true" />,
+              }))}
+              onChange={(next) => move(next)}
+            />
           ) : (
             <label>
               {note ? t.noteTitleLabel : t.projectNameLabel}

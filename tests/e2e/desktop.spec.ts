@@ -31,6 +31,32 @@ test.beforeEach(async ({ page }) => {
               unused: 1,
               unusedBytes: 512,
             };
+          if (input.kind === "trayInfo") {
+            const mock = sessionStorage.getItem("mockTray");
+            if (mock) return JSON.parse(mock);
+            return {
+              trayAvailable: true,
+              wayland: false,
+              toggleCommand: "noteca --toggle",
+              shortcutActive: Boolean(preferences.globalShortcut),
+              shortcutError: null,
+            };
+          }
+          if (input.kind === "hideToTray") return true;
+          if (input.kind === "quit" || input.kind === "cancelQuit") return null;
+          if (input.kind === "cleanUnusedImages")
+            return {
+              removed: 1,
+              freedBytes: 512,
+              failed: 0,
+              storage: {
+                database: 1024,
+                images: 0,
+                backups: 0,
+                unused: 0,
+                unusedBytes: 0,
+              },
+            };
           if (input.kind === "checkBackup" || input.kind === "backup")
             return {
               issues: [
@@ -769,8 +795,10 @@ test("duplica e persiste tipografia e verificação ortográfica", async ({
   await expect(page.getByLabel("Título da nota")).toHaveValue("Cópia de Plano");
   await expect(page.locator(".tiptap")).toHaveText("Texto de referência");
   await page.getByRole("button", { name: "Configurações" }).click();
-  await page.getByLabel("Fonte do editor visual").selectOption("serif");
-  await page.getByLabel("Tamanho do texto").selectOption("19");
+  await page.getByRole("combobox", { name: "Fonte do editor visual" }).click();
+  await page.getByRole("option", { name: "Serifada" }).click();
+  await page.getByRole("combobox", { name: "Tamanho do texto" }).click();
+  await page.getByRole("option", { name: "19 px" }).click();
   await page.getByLabel(/Verificação ortográfica/).check();
   await page.getByRole("button", { name: "Fechar" }).click();
   await page.reload();
@@ -797,7 +825,8 @@ test("importa o lote, imprime apenas a nota e configura o backup", async ({
   expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
   await page.emulateMedia({ media: "screen" });
   await page.getByRole("button", { name: "Configurações" }).click();
-  await page.getByLabel("Backup automático local").selectOption("6");
+  await page.getByRole("combobox", { name: "Backup automático local" }).click();
+  await page.getByRole("option", { name: "A cada 6 horas" }).click();
   await expect(page.getByText(/Última cópia automática/)).toContainText(
     "/teste/backups",
   );
@@ -865,7 +894,8 @@ test("código aceita indentação, linguagem e saída pelo teclado", async ({
   await page
     .getByRole("button", { name: "Bloco de código", exact: true })
     .click();
-  await page.getByLabel("Linguagem do código").selectOption("rust");
+  await page.getByRole("combobox", { name: "Linguagem do código" }).click();
+  await page.getByRole("option", { name: "rust" }).click();
   await editor.locator("pre").click();
   await page.keyboard.press("Tab");
   await page.keyboard.insertText("let x = 1;");
@@ -1249,6 +1279,14 @@ test("verificação explica a falha antes do backup parcial", async ({
 }) => {
   await page.getByRole("button", { name: "Configurações" }).click();
   await expect(page.getByText(/Imagens sem referência/)).toContainText("512 B");
+  await page
+    .getByRole("button", { name: "Limpar imagens sem referência" })
+    .click();
+  await page.getByRole("button", { name: "Remover arquivos" }).click();
+  await expect(page.getByText(/1 imagem\(ns\) removida\(s\)/)).toContainText(
+    "512 B",
+  );
+  await expect(page.getByText(/Imagens sem referência/)).toContainText("(0)");
   await page.getByRole("button", { name: "Verificar imagens" }).click();
   await expect(page.getByRole("alert")).toContainText(
     "Foto perdida (Histórico)",
@@ -1342,11 +1380,79 @@ test("dropdown de mover em lote segue o padrão visual, fecha no Esc e permite d
     await expect(page.getByText("2 selecionadas")).toBeVisible();
     await combo.click();
     await page.getByRole("option", { name: "Trabalho" }).click();
-    await expect(page.getByText("2 notas movidas para Trabalho")).toBeVisible();
-    await page
+    const status = page
       .getByRole("status")
-      .getByRole("button", { name: "Desfazer" })
-      .click();
+      .filter({ hasText: "2 notas movidas para Trabalho" });
+    await expect(status).toBeVisible();
+    const box = (await status.boundingBox())!;
+    const viewport = page.viewportSize()!;
+    expect(box.x + box.width).toBeGreaterThan(viewport.width - 64);
+    await page.screenshot({
+      path: info.outputPath("desfazer-" + theme + ".png"),
+    });
+    if (theme === "light") {
+      await status.getByRole("button", { name: "Desfazer" }).click();
+    } else {
+      await page.keyboard.press("Control+z");
+    }
     await expect(page.getByText("4 notas", { exact: true })).toBeVisible();
   }
+});
+
+test("configura bandeja do sistema, gravador de atalho global e modo Wayland", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Configurações" }).click();
+  const minSwitch = page.getByRole("switch", {
+    name: "Minimizar para a bandeja do sistema",
+  });
+  const closeSwitch = page.getByRole("switch", {
+    name: "Ocultar na bandeja ao clicar em fechar (X)",
+  });
+  const startHiddenSwitch = page.getByRole("switch", {
+    name: "Iniciar oculto na bandeja do sistema",
+  });
+  await minSwitch.check();
+  await closeSwitch.check();
+  await startHiddenSwitch.check();
+  const recorder = page.getByRole("button", {
+    name: "Atalho global para mostrar ou ocultar",
+  });
+  await recorder.click();
+  await page.keyboard.press("a");
+  await expect(page.getByText(/Combine Ctrl, Alt ou Super/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await recorder.click();
+  await page.keyboard.press("Control+Alt+KeyN");
+  await expect(recorder).toContainText("Ctrl+Alt+N");
+  await page.getByRole("button", { name: "Fechar" }).click();
+  await page.reload();
+  await page.getByRole("button", { name: "Configurações" }).click();
+  await expect(minSwitch).toBeChecked();
+  await expect(closeSwitch).toBeChecked();
+  await expect(startHiddenSwitch).toBeChecked();
+  await expect(recorder).toContainText("Ctrl+Alt+N");
+  await page.getByRole("button", { name: "Limpar", exact: true }).click();
+  await expect(recorder).toContainText("Desativado — clique para gravar");
+  await page.evaluate(() =>
+    sessionStorage.setItem(
+      "mockTray",
+      JSON.stringify({
+        trayAvailable: true,
+        wayland: true,
+        toggleCommand: "/home/user/.local/bin/noteca --toggle",
+        shortcutActive: false,
+        shortcutError: null,
+      }),
+    ),
+  );
+  await page.reload();
+  await page.getByRole("button", { name: "Configurações" }).click();
+  await expect(
+    page.getByText("/home/user/.local/bin/noteca --toggle"),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Copiar comando" }),
+  ).toBeVisible();
 });

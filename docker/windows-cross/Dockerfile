@@ -35,6 +35,12 @@ test -s /tmp/noteca-nsis-check.exe
 rm /tmp/noteca-nsis-check.exe
 CHECK
 
+# tauri-cli on a Linux host probes libayatana-appindicator3 whenever the tray-icon
+# feature is enabled in Cargo.toml, even when cross-bundling NSIS for Windows.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libayatana-appindicator3-dev \
+    && rm -rf /var/lib/apt/lists/*
+
 FROM windows AS bundle
 COPY . .
 RUN --mount=type=cache,id=noteca-windows-xwin,target=/opt/xwin,sharing=locked \

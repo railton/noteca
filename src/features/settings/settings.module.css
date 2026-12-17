@@ -151,3 +151,83 @@
   overflow: auto;
   overflow-wrap: anywhere;
 }
+
+.commandBox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--nt-border);
+  border-radius: var(--nt-radius-control);
+  background: var(--nt-surface);
+}
+
+.commandBox code {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--nt-font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.shortcutField {
+  display: grid;
+  gap: var(--nt-space-8);
+}
+
+.shortcutLabel {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.shortcutRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.shortcutCapture {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--nt-space-8) var(--nt-space-12);
+  border: 1px solid var(--nt-border);
+  border-radius: var(--nt-radius-control);
+  background: var(--nt-surface);
+  color: var(--nt-text);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.shortcutCapture:hover {
+  border-color: var(--nt-muted);
+}
+
+.shortcutCapture[data-recording="true"] {
+  border-color: var(--nt-focus);
+  outline: 2px solid var(--nt-focus);
+  outline-offset: -2px;
+  background: var(--nt-selected);
+  color: var(--nt-selected-text);
+}
+
+.shortcutCapture kbd {
+  font-family: var(--nt-font-mono);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.shortcutMuted {
+  color: var(--nt-muted);
+}
+
+.shortcutHint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--nt-muted);
+}

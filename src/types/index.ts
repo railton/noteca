@@ -67,6 +67,17 @@ export type Prefs = {
   fontFamily?: "system" | "serif" | "mono";
   fontSize?: number;
   spellcheck?: boolean;
+  trayMinimize?: boolean;
+  trayClose?: boolean;
+  trayStartHidden?: boolean;
+  globalShortcut?: string;
+};
+export type TrayInfo = {
+  trayAvailable: boolean;
+  wayland: boolean;
+  toggleCommand: string;
+  shortcutActive: boolean;
+  shortcutError?: string | null;
 };
 export type UpdateInfo = {
   available: boolean;

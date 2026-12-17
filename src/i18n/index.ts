@@ -22,6 +22,14 @@ const ptBR = {
   processingImage: "Processando imagens…",
   diskUsage: "Banco de dados · Imagens · Backups automáticos",
   unusedImages: "Imagens sem referência",
+  cleanUnusedImages: "Limpar imagens sem referência",
+  cleanUnusedConfirm: (count: number, size: string) =>
+    `Remover ${count} imagem(ns) sem referência (${size})? Notas ativas, lixeira e histórico de versões não são alterados.`,
+  cleanUnusedAction: "Remover arquivos",
+  cleanUnusedDone: (count: number, size: string) =>
+    `${count} imagem(ns) removida(s) · ${size} liberados.`,
+  cleanUnusedPartial: (removed: number, failed: number) =>
+    `${removed} imagem(ns) removida(s); ${failed} arquivo(s) não puderam ser removidos.`,
   openData: "Abrir pasta de dados",
   verifyBackup: "Verificar imagens",
   checkOk: "Imagens verificadas sem erros.",
@@ -276,6 +284,27 @@ const ptBR = {
   updatesManualNote:
     "Neste tipo de instalação (DEB, RPM ou Flatpak), baixe o novo pacote pela página de releases.",
   updatesLater: "Depois",
+  trayTitle: "Bandeja do sistema e atalho global",
+  trayDesc:
+    "Mantenha a Noteca em segundo plano na bandeja e traga a janela de volta rapidamente.",
+  trayMinimize: "Minimizar para a bandeja do sistema",
+  trayClose: "Ocultar na bandeja ao clicar em fechar (X)",
+  trayStartHidden: "Iniciar oculto na bandeja do sistema",
+  trayUnavailable:
+    "Nenhuma bandeja do sistema ativa foi detectada nesta sessão. As opções de ocultar na bandeja ficam indisponíveis.",
+  globalShortcutLabel: "Atalho global para mostrar ou ocultar",
+  globalShortcutOff: "Desativado",
+  shortcutEmpty: "Desativado — clique para gravar",
+  shortcutRecording: "Pressione o atalho… (Esc cancela)",
+  shortcutClear: "Limpar",
+  shortcutRecordHint:
+    "Clique para gravar qualquer combinação (ex.: Ctrl+Alt+N, Ctrl+Shift+Space ou F12).",
+  shortcutInvalid:
+    "Combine Ctrl, Alt ou Super com outra tecla (ou use uma tecla de função F1–F12).",
+  globalShortcutWayland:
+    "No Wayland, configure o atalho global no gerenciador do seu sistema (ex.: Configurações → Teclado → Atalhos personalizados) usando o comando abaixo:",
+  copyCommand: "Copiar comando",
+  commandCopied: "Comando copiado",
 };
 
 export type Messages = typeof ptBR;
@@ -290,6 +319,14 @@ const en: Messages = {
   processingImage: "Processing images…",
   diskUsage: "Database · Images · Automatic backups",
   unusedImages: "Unreferenced images",
+  cleanUnusedImages: "Clean unreferenced images",
+  cleanUnusedConfirm: (count: number, size: string) =>
+    `Remove ${count} unreferenced image(s) (${size})? Active notes, trash, and version history are preserved.`,
+  cleanUnusedAction: "Remove files",
+  cleanUnusedDone: (count: number, size: string) =>
+    `${count} image(s) removed · ${size} freed.`,
+  cleanUnusedPartial: (removed: number, failed: number) =>
+    `${removed} image(s) removed; ${failed} file(s) could not be removed.`,
   openData: "Open data folder",
   verifyBackup: "Check images",
   checkOk: "Image check passed.",
@@ -534,6 +571,27 @@ const en: Messages = {
   updatesManualNote:
     "For this package type (DEB, RPM, or Flatpak), download the new package from the releases page.",
   updatesLater: "Later",
+  trayTitle: "System tray and global shortcut",
+  trayDesc:
+    "Keep Noteca running in the system tray and summon the window quickly from anywhere.",
+  trayMinimize: "Minimize to system tray",
+  trayClose: "Hide to tray when clicking close (X)",
+  trayStartHidden: "Start hidden in system tray",
+  trayUnavailable:
+    "No active system tray was detected in this session. Hide-to-tray options are unavailable.",
+  globalShortcutLabel: "Global shortcut to show or hide",
+  globalShortcutOff: "Off",
+  shortcutEmpty: "Off — click to record",
+  shortcutRecording: "Press shortcut… (Esc to cancel)",
+  shortcutClear: "Clear",
+  shortcutRecordHint:
+    "Click to record any combination (e.g., Ctrl+Alt+N, Ctrl+Shift+Space, or F12).",
+  shortcutInvalid:
+    "Combine Ctrl, Alt, or Super with another key (or use a function key F1–F12).",
+  globalShortcutWayland:
+    "On Wayland, bind the global shortcut in your desktop environment (e.g., System Settings → Keyboard → Custom Shortcuts) using the command below:",
+  copyCommand: "Copy command",
+  commandCopied: "Command copied",
 };
 
 export const dictionaries: Record<Language, Messages> = {

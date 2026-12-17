@@ -82,6 +82,46 @@ pub fn measure(root: &Path, db: &Connection) -> Result<Value> {
     )
 }
 
+pub fn clean_unused(root: &Path, db: &Connection) -> Result<Value> {
+    let refs = references(db, true)?;
+    let mut removed = 0u64;
+    let mut freed_bytes = 0u64;
+    let mut failed = 0u64;
+    let mut candidates = Vec::new();
+    for (name, len) in files(&root.join("images"))? {
+        if name.ends_with(".sha256") {
+            continue;
+        }
+        let key = format!("images/{name}");
+        if images::managed(&key) && !refs.contains(&key) {
+            let sidecar = if key.starts_with("images/img-") {
+                size(&root.join(format!("{key}.sha256")))?
+            } else {
+                0
+            };
+            candidates.push((key, len + sidecar));
+        }
+    }
+    for (key, bytes) in candidates {
+        match images::remove_owned(root, &key) {
+            Ok(()) => {
+                removed += 1;
+                freed_bytes += bytes;
+            }
+            Err(_) => {
+                failed += 1;
+            }
+        }
+    }
+    let storage = measure(root, db)?;
+    Ok(json!({
+        "removed": removed,
+        "freedBytes": freed_bytes,
+        "failed": failed,
+        "storage": storage,
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -101,6 +141,43 @@ mod tests {
         assert_eq!(usage["backups"], 4);
         assert_eq!(usage["unused"], 1);
         assert_eq!(usage["images"], 70);
+        Ok(())
+    }
+
+    #[test]
+    fn cleans_only_unreferenced_verified_images() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let root = dir.path();
+        let mut db = Connection::open_in_memory()?;
+        crate::database::init(&mut db)?;
+        let used = images::store(root, "data:image/gif;base64,R0lGODlhAQAB")?;
+        let orphan = images::store(root, "data:image/gif;base64,R0lGODlh")?;
+        fs::write(root.join("images/external.txt"), b"keep")?;
+        let t = "2026-12-17T00:00:00.000Z";
+        let pid = "11111111-1111-4111-8111-111111111111";
+        let nid = "22222222-2222-4222-8222-222222222222";
+        let vid = "33333333-3333-4333-8333-333333333333";
+        db.execute(
+            "INSERT INTO projects(id,name,created,updated) VALUES(?,?,?,?)",
+            [pid, "P", t, t],
+        )?;
+        db.execute(
+            "INSERT INTO notes(id,project,title,body,created,updated) VALUES(?,?,?,?,?,?)",
+            [nid, pid, "N", "sem imagem", t, t],
+        )?;
+        db.execute(
+            "INSERT INTO note_versions(id,note_id,title,body,created) VALUES(?,?,?,?,?)",
+            [vid, nid, "N", &format!("![ok]({used})"), t],
+        )?;
+        let res = clean_unused(root, &db)?;
+        assert_eq!(res["removed"], 1);
+        assert_eq!(res["failed"], 0);
+        assert_eq!(res["freedBytes"], 70);
+        assert_eq!(res["storage"]["unused"], 0);
+        assert!(root.join(&used).is_file());
+        assert!(!root.join(&orphan).exists());
+        assert!(!root.join(format!("{orphan}.sha256")).exists());
+        assert!(root.join("images/external.txt").is_file());
         Ok(())
     }
 }

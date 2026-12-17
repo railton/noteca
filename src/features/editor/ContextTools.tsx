@@ -2,6 +2,7 @@ import { ImageSize } from "./ImageSize";
 import { useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { useI18n } from "../../i18n/useI18n";
+import { Select } from "../../components/Select";
 import styles from "./editor.module.css";
 
 export function TableTools({ editor }: { editor: Editor }) {
@@ -106,22 +107,15 @@ export function ContextTools({
       )}
       {editor.isActive("codeBlock") && (
         <div className={styles.resize}>
-          <label>
-            {t.codeLanguage}
-            <select
-              value={editor.getAttributes("codeBlock").language ?? ""}
-              onChange={(e) =>
-                editor
-                  .chain()
-                  .focus()
-                  .updateAttributes("codeBlock", {
-                    language: e.target.value || null,
-                  })
-                  .run()
-              }
-            >
-              <option value="">{t.textNormal}</option>
-              {Array.from(
+          <Select
+            variant="compact"
+            align="left"
+            label={t.codeLanguage}
+            minListWidth={156}
+            value={(editor.getAttributes("codeBlock").language as string) ?? ""}
+            options={[
+              { value: "", label: t.textNormal },
+              ...Array.from(
                 new Set([
                   "bash",
                   "css",
@@ -137,11 +131,18 @@ export function ContextTools({
                 ]),
               )
                 .filter(Boolean)
-                .map((name) => (
-                  <option key={name}>{name}</option>
-                ))}
-            </select>
-          </label>
+                .map((name) => ({ value: name, label: name })),
+            ]}
+            onChange={(language) =>
+              editor
+                .chain()
+                .focus()
+                .updateAttributes("codeBlock", {
+                  language: language || null,
+                })
+                .run()
+            }
+          />
           <small>{t.codeHint}</small>
         </div>
       )}

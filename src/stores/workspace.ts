@@ -120,6 +120,7 @@ export const report = (e: unknown) =>
   set({ error: e instanceof Error ? e.message : String(e) });
 
 let preferences = Promise.resolve();
+export const waitPreferences = () => preferences;
 export function prefer(update: Partial<Prefs>) {
   const prev = get().prefs;
   const features = update.features

@@ -6,6 +6,7 @@ mod database;
 mod drops;
 mod images;
 mod storage_info;
+mod tray;
 mod updater;
 use database::{Backup, Error, Result};
 use rusqlite::Connection;
@@ -36,6 +37,11 @@ enum Request {
     PartialBackup,
     CheckBackup,
     StorageInfo,
+    CleanUnusedImages,
+    TrayInfo,
+    HideToTray,
+    Quit,
+    CancelQuit,
     OpenData,
     Preview,
     Restore,
@@ -188,7 +194,17 @@ fn dispatch(app: AppHandle, storage: &Mutex<Storage>, input: Request) -> Result<
         #[cfg(target_os = "linux")]
         Request::DroppedImage { token } => drops::take(&app, &token),
         Request::StoreImage { url } => Ok(json!(images::store(&root()?, &url)?)),
-        Request::Db { action } => database::execute(&mut lock()?.db, action),
+        Request::Db { action } => {
+            let pref_update = match &action {
+                database::Action::Preferences { value } => Some(value.clone()),
+                _ => None,
+            };
+            let result = database::execute(&mut lock()?.db, action)?;
+            if let Some(value) = pref_update {
+                let _ = tray::sync(&app, &value);
+            }
+            Ok(result)
+        }
         Request::AutoBackup => automatic::check(
             &lock()?.db,
             &app.path()
@@ -220,6 +236,17 @@ fn dispatch(app: AppHandle, storage: &Mutex<Storage>, input: Request) -> Result<
         }
         Request::Export { name, text } => save(&app, &name, "md", text.as_bytes()),
         Request::StorageInfo => storage_info::measure(&root()?, &lock()?.db),
+        Request::CleanUnusedImages => storage_info::clean_unused(&root()?, &lock()?.db),
+        Request::TrayInfo => Ok(tray::info(&app)),
+        Request::HideToTray => Ok(json!(tray::hide_to_tray(&app))),
+        Request::Quit => {
+            tray::quit_now(&app);
+            Ok(Value::Null)
+        }
+        Request::CancelQuit => {
+            tray::cancel_quit(&app);
+            Ok(Value::Null)
+        }
         Request::OpenData => {
             let folder = root()?;
             #[cfg(target_os = "windows")]
@@ -283,6 +310,9 @@ fn dispatch(app: AppHandle, storage: &Mutex<Storage>, input: Request) -> Result<
             let mut state = lock()?;
             let backup = state.pending.take().ok_or(Error::Invalid)?;
             database::restore(&mut state.db, backup)?;
+            let prefs = database::load_preferences(&state.db);
+            drop(state);
+            let _ = tray::sync(&app, &prefs);
             Ok(Value::Null)
         }
         Request::Cancel => {
@@ -313,18 +343,23 @@ async fn request(app: AppHandle, input: Request) -> std::result::Result<Value, S
 }
 
 fn main() {
-    let builder = tauri::Builder::default();
+    let builder = tauri::Builder::default().manage(tray::TrayState::default());
     #[cfg(target_os = "linux")]
-    let builder = builder
-        .manage(drops::Pending::default())
-        .on_window_event(drops::receive);
+    let builder = builder.manage(drops::Pending::default());
     builder
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.set_focus();
+        .on_window_event(|window, event| {
+            #[cfg(target_os = "linux")]
+            drops::receive(window, event);
+            tray::on_window_event(window, event);
+        })
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _| {
+            if argv.iter().any(|arg| arg == "--toggle") {
+                tray::toggle_window(app);
+            } else {
+                tray::show_window(app);
             }
         }))
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(
             tauri_plugin_window_state::Builder::default()
                 .with_state_flags(
@@ -373,7 +408,12 @@ fn main() {
                     }
                 })?;
             }
+            let initial_prefs = database::load_preferences(&db);
             app.manage(Mutex::new(Storage { db, pending: None }));
+            let args: Vec<String> = std::env::args().collect();
+            let start_hidden_arg = args.iter().any(|arg| arg == "--hidden");
+            let toggle_arg = args.iter().any(|arg| arg == "--toggle");
+            tray::init(app.handle(), &initial_prefs, start_hidden_arg, toggle_arg);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![request])

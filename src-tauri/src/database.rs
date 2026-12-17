@@ -215,7 +215,14 @@ fn validate_preferences(p: &Value) -> Result<()> {
             "projectsWidth" => v.as_u64().is_some_and(|n| (200..=320).contains(&n)),
             "notesWidth" => v.as_u64().is_some_and(|n| (280..=440).contains(&n)),
             "features" => validate_features(v),
-            "checkUpdates" | "spellcheck" => v.is_boolean(),
+            "checkUpdates" | "spellcheck" | "trayMinimize" | "trayClose" | "trayStartHidden" => {
+                v.is_boolean()
+            }
+            "globalShortcut" => v.as_str().is_some_and(|s| {
+                s.len() <= 40
+                    && s.bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'-' | b' '))
+            }),
             "fontSize" => v.as_u64().is_some_and(|n| (12..=24).contains(&n)),
             "fontFamily" => matches!(s, "system" | "serif" | "mono"),
             "backupHours" => matches!(v.as_u64(), Some(0 | 1 | 6 | 24 | 168)),
@@ -617,6 +624,15 @@ pub fn load_note(db: &Connection, id: &str) -> Result<Note> {
         .query_map([id], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
     Ok(note)
+}
+
+pub fn load_preferences(db: &Connection) -> Value {
+    db.query_row("SELECT data FROM preferences", [], |r| {
+        r.get::<_, String>(0)
+    })
+    .ok()
+    .and_then(|raw| serde_json::from_str(&raw).ok())
+    .unwrap_or_else(|| json!({}))
 }
 
 fn prefs(db: &Connection, value: &Value) -> Result<()> {

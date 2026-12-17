@@ -6,6 +6,7 @@ import type {
   Note,
   NoteVersion,
   NoteVersionSummary,
+  TrayInfo,
   UpdateInfo,
 } from "../types";
 type Command = {
@@ -56,8 +57,19 @@ export type StorageInfo = {
   unused: number;
   unusedBytes: number;
 };
+export type CleanupResult = {
+  removed: number;
+  freedBytes: number;
+  failed: number;
+  storage: StorageInfo;
+};
 type Files = {
   storageInfo: StorageInfo;
+  cleanUnusedImages: CleanupResult;
+  trayInfo: TrayInfo;
+  hideToTray: boolean;
+  quit: null;
+  cancelQuit: null;
   checkBackup: { issues: Problem[] };
   partialBackup: boolean;
   openData: null;
