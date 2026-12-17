@@ -48,11 +48,23 @@ export const db = <K extends keyof Command>(op: K, args: Command[K][0]) =>
   invoke<Command[K][1]>("request", {
     input: { kind: "db", action: { op, ...args } },
   });
+export type Problem = { title: string; file: string; history: boolean };
+export type StorageInfo = {
+  database: number;
+  images: number;
+  backups: number;
+  unused: number;
+  unusedBytes: number;
+};
 type Files = {
+  storageInfo: StorageInfo;
+  checkBackup: { issues: Problem[] };
+  partialBackup: boolean;
+  openData: null;
   import: { name: string; text: string }[] | null;
   autoBackup: { saved: string; directory: string } | null;
-  backup: boolean;
-  preview: { projects: number; notes: number } | null;
+  backup: boolean | { issues: Problem[] };
+  preview: { issues?: Problem[]; projects: number; notes: number } | null;
   cancel: null;
   restore: null;
 };
@@ -74,3 +86,7 @@ export const openReleases = () =>
 export type Change = { id: string; from: string | null; to: string | null };
 export const storeImage = (url: string) =>
   invoke<string>("request", { input: { kind: "storeImage", url } });
+export const droppedImage = (token: string) =>
+  invoke<{ name: string; url: string }>("request", {
+    input: { kind: "droppedImage", token },
+  });

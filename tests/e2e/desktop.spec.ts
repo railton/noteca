@@ -17,11 +17,31 @@ test.beforeEach(async ({ page }) => {
     Object.assign(window, {
       __TAURI_INTERNALS__: {
         convertFileSrc: (name: string) =>
-          sessionStorage.getItem("images/" + name),
+          sessionStorage.getItem("images/" + name) ??
+          "data:image/png;base64,AA==",
         invoke: async (
           _: string,
           { input }: { input: { kind?: string; action?: Row; url?: string } },
         ) => {
+          if (input.kind === "storageInfo")
+            return {
+              database: 1024,
+              images: 512,
+              backups: 0,
+              unused: 1,
+              unusedBytes: 512,
+            };
+          if (input.kind === "checkBackup" || input.kind === "backup")
+            return {
+              issues: [
+                {
+                  title: "Foto perdida",
+                  file: "images/img-11111111.png",
+                  history: true,
+                },
+              ],
+            };
+          if (input.kind === "partialBackup") return true;
           if (input.kind === "storeImage") {
             const url = input.url!;
             const hash = await crypto.subtle.digest(
@@ -29,10 +49,12 @@ test.beforeEach(async ({ page }) => {
               new TextEncoder().encode(url),
             );
             const name =
-              "images/" +
+              "images/img-" +
               Array.from(new Uint8Array(hash), (n) =>
                 n.toString(16).padStart(2, "0"),
-              ).join("") +
+              )
+                .join("")
+                .slice(0, 8) +
               ".png";
             sessionStorage.setItem(name, url);
             return name;
@@ -143,6 +165,11 @@ test.beforeEach(async ({ page }) => {
               });
               persist();
               return nid;
+            }
+            case "move": {
+              notes.find((n) => n.id === a.id)!.projectId = a.project;
+              persist();
+              return null;
             }
             case "batch": {
               for (const change of a.changes as Row[]) {
@@ -414,6 +441,12 @@ test("colar imagem capturada no editor visual, alternar modo e persistir", async
   });
   const img = editor.locator("img[src]");
   await expect(img).toBeVisible();
+  await img.dblclick();
+  await expect(
+    page.getByRole("dialog", { name: "Ampliar imagem" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await img.click();
   await page.getByRole("button", { name: "50%", exact: true }).click();
   await expect(img).toHaveAttribute("width", "50%");
@@ -437,6 +470,16 @@ test("colar imagem capturada no editor visual, alternar modo e persistir", async
   await expect(img).toBeVisible();
   await page.reload();
   await expect(editor.locator("img[src]")).toHaveAttribute("width", "37%");
+  await page.evaluate(() => {
+    for (const k of Object.keys(sessionStorage))
+      if (k.startsWith("images/")) sessionStorage.removeItem(k);
+  });
+  await page.reload();
+  await expect(page.getByRole("alert")).toContainText("Imagem ausente");
+  await page.keyboard.press("Control+Shift+m");
+  await expect(page.locator(".cm-content")).toContainText(
+    /images\/img-[0-9a-f]{8}\.png/,
+  );
 });
 
 test("detecta idioma em inglês do SO e permite alternar nas configurações", async ({
@@ -535,6 +578,9 @@ test("fase 4: favoritos, tags, histórico, lixeira e ocultar recursos nas config
   await page.getByRole("button", { name: /Lixeira/ }).click();
   await expect(page.getByText(/Esta nota está na lixeira/)).toBeVisible();
   await page.getByRole("button", { name: "Restaurar nota" }).click();
+  await expect(
+    page.getByRole("status").getByRole("button", { name: "Desfazer" }),
+  ).toHaveCount(0);
 
   await page.getByRole("button", { name: "Configurações" }).click();
   for (const label of [
@@ -980,7 +1026,7 @@ test("arrasta nota com alteração pendente e mantém edição após recarregar"
 test("alternância repetida preserva tabela, imagem e edições sem travar", async ({
   page,
 }, info) => {
-  test.setTimeout(60000);
+  test.setTimeout(100000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await seedPanels(page);
@@ -991,7 +1037,17 @@ test("alternância repetida preserva tabela, imagem e edições sem travar", asy
   await page.keyboard.press("Home");
   await page.keyboard.insertText("Edição rápida ");
   const start = Date.now();
-  for (let i = 0; i < 20; i++) {
+  const cdp = await page.context().newCDPSession(page);
+  const memory = [];
+  for (let i = 0; i < 50; i++) {
+    if (i === 10 || i === 49) {
+      await cdp.send("HeapProfiler.collectGarbage");
+      memory.push({
+        i,
+        ...(await cdp.send("Runtime.getHeapUsage")),
+        ...(await cdp.send("Memory.getDOMCounters")),
+      });
+    }
     await page.keyboard.press("Control+Shift+m");
     await expect(md).toHaveCount(1);
     await expect(visual).toHaveCount(0);
@@ -1009,11 +1065,16 @@ test("alternância repetida preserva tabela, imagem e edições sem travar", asy
         ctx.fillRect(0, 0, 1920, 1080);
         const raw = atob(canvas.toDataURL().split(",")[1]);
         const clip = new DataTransfer();
-        clip.items.add(
-          new File([Uint8Array.from(raw, (c) => c.charCodeAt(0))], "foto.png", {
-            type: "image/png",
-          }),
-        );
+        for (let j = 0; j < 20; j++)
+          clip.items.add(
+            new File(
+              [Uint8Array.from(raw, (c) => c.charCodeAt(0))],
+              "foto.png",
+              {
+                type: "image/png",
+              },
+            ),
+          );
         el.dispatchEvent(
           new ClipboardEvent("paste", {
             bubbles: true,
@@ -1025,11 +1086,12 @@ test("alternância repetida preserva tabela, imagem e edições sem travar", asy
     }
     await page.keyboard.press("Control+Shift+m");
     await expect(visual.locator("tr")).toHaveCount(4);
-    await expect(visual.locator("img[src]")).toHaveCount(1);
+    await expect(visual.locator("img[src]")).toHaveCount(20);
     await expect(md).toHaveCount(0);
     await expect(visual).toContainText("Nova linha");
   }
-  await info.attach("40 trocas", {
+  console.log("Memória", JSON.stringify(memory));
+  await info.attach("100 trocas", {
     body: String(Date.now() - start) + " ms com asserções",
     contentType: "text/plain",
   });
@@ -1039,7 +1101,7 @@ test("alternância repetida preserva tabela, imagem e edições sem travar", asy
   await expect(page.getByText("Salvo localmente")).toBeVisible();
   await page.reload();
   await expect(visual).toContainText("Final Edição rápida");
-  await expect(visual.locator("img[src]")).toBeVisible();
+  await expect(visual.locator("img[src]")).toHaveCount(20);
   await expect(visual.locator("tr")).toHaveCount(4);
   expect(errors).toEqual([]);
 });
@@ -1103,4 +1165,124 @@ test("sequência rápida de atalhos durante carregamento do Markdown mantém um 
   await page.reload();
   await expect(editor).toContainText("Texto antes das trocas");
   expect(errors).toEqual([]);
+});
+
+test("arrastar várias imagens nos dois modos preserva ordem, arquivos e texto", async ({
+  page,
+}) => {
+  const visual = page.locator(".tiptap"),
+    md = page.locator(".cm-content");
+  await visual.click();
+  await page.keyboard.insertText("Conteúdo mantido");
+  for (const [selector, prefix] of [
+    [".tiptap", "visual"],
+    [".cm-content", "codigo"],
+  ]) {
+    await page.locator(selector).evaluate((el, prefix) => {
+      const dt = new DataTransfer();
+      const canvas = document.createElement("canvas");
+      for (const i of [1, 2]) {
+        canvas.getContext("2d")!.fillRect(i, i, i, i);
+        const bytes = Uint8Array.from(
+          atob(canvas.toDataURL().split(",")[1]),
+          (c) => c.charCodeAt(0),
+        );
+        dt.items.add(
+          new File([bytes], prefix + i + ".png", {
+            type: i === 1 ? "" : "image/png",
+          }),
+        );
+      }
+      dt.setData("text/uri-list", "file:///tmp/arquivo.png");
+      const r = el.getBoundingClientRect();
+      for (const type of ["dragover", "drop"]) {
+        const event = new DragEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          dataTransfer: dt,
+          clientX: r.left + 2,
+          clientY: r.top + 2,
+        });
+        if (el.dispatchEvent(event)) throw Error(type);
+      }
+    }, prefix);
+    await page.keyboard.press("Control+Shift+m");
+    if (prefix === "visual") {
+      await expect(md).toContainText(/visual1.*visual2/);
+      await expect(md).not.toContainText(/file:|base64/);
+    }
+  }
+  await expect(visual.locator("img[src]")).toHaveCount(4);
+  await expect(visual).toContainText("Conteúdo mantido");
+  await expect(page.getByText("Salvo localmente")).toBeVisible();
+  await page.reload();
+  await expect(visual.locator("img[src]")).toHaveCount(4);
+  await page.keyboard.press("Control+Shift+m");
+  await expect(md).toContainText(/codigo1.*codigo2/);
+});
+test("verificação explica a falha antes do backup parcial", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Configurações" }).click();
+  await expect(page.getByText(/Imagens sem referência/)).toContainText("512 B");
+  await page.getByRole("button", { name: "Verificar imagens" }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Foto perdida (Histórico)",
+  );
+  await page.getByRole("button", { name: /Salvar backup parcial/ }).click();
+  await expect(page.getByText("Backup parcial salvo")).toBeVisible();
+});
+test("desfazer movimentação e lixeira pelo menu individual", async ({
+  page,
+}) => {
+  await seedPanels(page);
+  await page.reload();
+  const actions = page
+    .getByRole("button", { name: /Ações da nota Planejamento/ })
+    .first();
+  await actions.click();
+  await page.getByRole("button", { name: "Mover para outro projeto" }).click();
+  await page.getByRole("button", { name: "Mover", exact: true }).click();
+  const undo = page
+    .getByRole("status")
+    .getByRole("button", { name: "Desfazer" });
+  await undo.click();
+  await page.reload();
+  await page
+    .getByRole("button", { name: /Produto/ })
+    .first()
+    .click();
+  await actions.click();
+  await page.getByRole("button", { name: "Mover para lixeira" }).click();
+  await undo.click();
+  await expect(actions).toBeVisible();
+});
+test("um formato inválido no lote não impede a inserção do próximo arquivo", async ({
+  page,
+}) => {
+  const visual = page.locator(".tiptap");
+  await visual.evaluate((el) => {
+    const dt = new DataTransfer();
+    dt.items.add(new File(["<svg/>"], "erro.svg", { type: "image/svg+xml" }));
+    const raw = atob(
+      document.createElement("canvas").toDataURL().split(",")[1],
+    );
+    dt.items.add(
+      new File([Uint8Array.from(raw, (c) => c.charCodeAt(0))], "valida.png", {
+        type: "image/png",
+      }),
+    );
+    const { left, top } = el.getBoundingClientRect();
+    el.dispatchEvent(
+      new DragEvent("drop", {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer: dt,
+        clientX: left + 4,
+        clientY: top + 4,
+      }),
+    );
+  });
+  await expect(page.getByRole("alert")).toContainText(/não suportado/);
+  await expect(visual.locator("img[src]")).toHaveAttribute("alt", "valida");
 });

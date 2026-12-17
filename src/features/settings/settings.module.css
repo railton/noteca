@@ -146,3 +146,8 @@
     grid-template-columns: 1fr;
   }
 }
+.issues {
+  max-height: 10rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}

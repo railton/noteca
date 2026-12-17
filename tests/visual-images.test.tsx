@@ -8,7 +8,12 @@ import {
   readImageDataUrl,
 } from "../src/features/editor/image";
 import { clipboardImage } from "../src/repositories/local";
-import { toSummary, useWorkspace } from "../src/stores/workspace";
+import {
+  queueImage,
+  flush,
+  toSummary,
+  useWorkspace,
+} from "../src/stores/workspace";
 
 vi.mock("@tauri-apps/api/core", () => ({
   convertFileSrc: (name: string) => "notecaimg://localhost/" + name,
@@ -156,4 +161,26 @@ it("usa fallback nativo via IPC quando clipboardData vem vazio (WebKitGTK/Waylan
   await waitFor(() => {
     expect(container.querySelectorAll(".tiptap img[src]")).toHaveLength(2);
   });
+});
+
+it("aguarda a fila de imagens antes de liberar o fechamento", async () => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const order: string[] = [];
+  queueImage(async () => {
+    await gate;
+    order.push("primeira");
+  });
+  queueImage(async () => {
+    order.push("segunda");
+  });
+  const close = flush().then(() => order.push("fechar"));
+  await Promise.resolve();
+  expect(useWorkspace.getState().imageCount).toBe(2);
+  release();
+  await close;
+  expect(order).toEqual(["primeira", "segunda", "fechar"]);
+  expect(useWorkspace.getState().imageCount).toBe(0);
 });

@@ -148,11 +148,14 @@ As sete cópias automáticas mais recentes ficam na subpasta `backups` ao lado d
 
 ### 0.1.5 candidata local
 
-- Arraste uma nota diretamente da lista para um projeto, mesmo que outra nota esteja aberta. O projeto de origem permanece visível. A notificação oferece **Desfazer** por 15 segundos.
+- Arraste uma nota diretamente da lista para um projeto, mesmo que outra nota esteja aberta. O projeto de origem permanece visível. A notificação oferece **Desfazer** por 15 segundos. Isso também vale para mover uma nota ou enviá-la à lixeira pelo menu.
 - Use Ctrl+clique para alternar a seleção ou Shift+clique para marcar um intervalo. Arraste o grupo ou use **Mover** na barra de seleção. A lixeira exige confirmação. Esc cancela a seleção.
 - O tamanho, a posição e o estado maximizado da janela são restaurados ao abrir.
-- Imagens coladas ficam na pasta `images` ao lado de `noteca.sqlite3`. O Markdown mostra o caminho relativo. Ao alternar do Visual para o Markdown, imagens embutidas compatíveis são convertidas em arquivos. A nota original permanece disponível se a conversão falhar.
-- Ao exportar uma nota com imagens locais, leve o arquivo `.md` **e a pasta `images`**. O backup JSON inclui as imagens referenciadas pelas notas e pelo histórico. Restaure backups com imagens locais na versão 0.1.5 ou superior. Os arquivos permanecem sem criptografia.
+- Arraste uma ou várias imagens do gerenciador de arquivos para o corpo da nota em Visual ou Markdown. Aceita PNG, JPEG, GIF e WebP de até 10 MiB por arquivo. No Visual, dê dois cliques na imagem ou selecione **Ampliar imagem**. Esc fecha a visualização.
+- Cada nota tem um UUID estável. Imagens coladas ou arrastadas ficam na pasta compartilhada `images` ao lado de `noteca.sqlite3`. O Markdown mostra um caminho como `![Foto](images/img-a7f32b91.png)`. Ao alternar do Visual para o Markdown, imagens embutidas compatíveis são convertidas em arquivos. A nota original permanece disponível se a conversão falhar.
+- A lixeira mantém as imagens disponíveis para restauração. Ao excluir uma nota definitivamente, esvaziar a lixeira ou apagar um projeto, a Noteca remove as cópias locais que perderam a última referência. Outras notas, versões salvas e rascunhos preservam os arquivos compartilhados. Os originais e os backups anteriores permanecem intactos.
+- Em Configurações, consulte o espaço ocupado, abra a pasta de dados e use **Verificar imagens**. Se faltarem arquivos ou houver falha de integridade, confira as notas afetadas antes de decidir se quer salvar um backup parcial com relatório. Um backup parcial não recupera imagens ausentes.
+- Ao exportar uma nota com imagens locais, leve o arquivo `.md` **e a pasta `images` completa**, incluindo os arquivos `.sha256`. O backup JSON inclui as imagens referenciadas pelas notas e pelo histórico. Restaure backups com imagens locais na versão 0.1.5 ou superior. Os arquivos permanecem sem criptografia.
 
 [Arraste individual](docs/screenshots/arraste-light.png) · [Seleção múltipla](docs/screenshots/selecao-dark.png)
 

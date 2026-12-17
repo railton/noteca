@@ -3,7 +3,7 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use uuid::Uuid;
 
 #[derive(Debug, thiserror::Error)]
@@ -16,6 +16,8 @@ pub enum Error {
     Format(#[from] serde_json::Error),
     #[error("Dados inválidos ou desatualizados. Verifique a operação.")]
     Invalid,
+    #[error("Backup interrompido. Há imagens ausentes ou corrompidas. Verifique o armazenamento nas configurações.")]
+    MissingImage,
 }
 pub type Result<T> = std::result::Result<T, Error>;
 
@@ -122,6 +124,10 @@ pub struct Backup {
     schema_version: u8,
     #[serde(default, skip_serializing_if = "images::Images::is_empty")]
     images: images::Images,
+    #[serde(default, skip_serializing_if = "images::Images::is_empty")]
+    image_hashes: images::Images,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub missing_images: BTreeSet<String>,
     exported_at: String,
     pub projects: Vec<Project>,
     pub notes: Vec<Note>,
@@ -241,9 +247,39 @@ impl Backup {
             .flat_map(images::links)
     }
 
+    pub fn issues(&self) -> Vec<Value> {
+        let mut rows = Vec::new();
+        for (title, body, history) in self
+            .notes
+            .iter()
+            .map(|n| (&n.title, &n.body_markdown, false))
+            .chain(
+                self.versions
+                    .iter()
+                    .map(|v| (&v.title, &v.body_markdown, true)),
+            )
+        {
+            for name in images::links(body)
+                .filter(|n| self.missing_images.contains(*n))
+                .collect::<BTreeSet<_>>()
+            {
+                rows.push(json!({"title":title,"file":name,"history":history}));
+            }
+        }
+        rows
+    }
     pub fn validate(&self) -> Result<()> {
-        check(matches!(self.schema_version, 1..=3) && valid_date(&self.exported_at))?;
-        images::verify(&self.images, self.references())?;
+        check(
+            self.schema_version == 4
+                || (self.missing_images.is_empty() && self.image_hashes.is_empty()),
+        )?;
+        check(matches!(self.schema_version, 1..=4) && valid_date(&self.exported_at))?;
+        images::verify(
+            &self.images,
+            &self.image_hashes,
+            &self.missing_images,
+            self.references(),
+        )?;
         validate_preferences(&self.preferences)?;
         let mut projects = HashSet::new();
         for p in &self.projects {
@@ -384,6 +420,13 @@ fn record_version(tx: &Connection, note_id: &str, title: &str, body: &str, at: &
 }
 
 pub fn snapshot(db: &Connection) -> Result<Backup> {
+    let backup = inspect_backup(db)?;
+    if !backup.missing_images.is_empty() {
+        return Err(Error::MissingImage);
+    }
+    Ok(backup)
+}
+pub fn inspect_backup(db: &Connection) -> Result<Backup> {
     let mut stmt =
         db.prepare("SELECT id,name,created,updated FROM projects ORDER BY created,rowid")?;
     let projects = stmt
@@ -440,16 +483,38 @@ pub fn snapshot(db: &Connection) -> Result<Backup> {
     let mut backup = Backup {
         schema_version: 2,
         images: images::Images::new(),
+        image_hashes: images::Images::new(),
+        missing_images: BTreeSet::new(),
         exported_at: now(),
         projects,
         notes,
         versions,
         preferences: serde_json::from_str(data.as_deref().unwrap_or("{}"))?,
     };
-    let images = images::collect(&data_dir(db), backup.references())?;
-    if !images.is_empty() {
-        backup.schema_version = 3;
-        backup.images = images;
+    let root = data_dir(db);
+    for name in backup
+        .references()
+        .map(str::to_owned)
+        .collect::<BTreeSet<_>>()
+    {
+        match images::read(&root, &name) {
+            Ok(bytes) => {
+                if name.starts_with("images/img-") {
+                    backup
+                        .image_hashes
+                        .insert(name.clone(), images::digest(&bytes));
+                }
+                backup.images.insert(name, images::encoded(&bytes));
+            }
+            Err(_) => {
+                backup.missing_images.insert(name);
+            }
+        }
+    }
+    if !backup.missing_images.is_empty() || !backup.image_hashes.is_empty() {
+        backup.schema_version = 4
+    } else if !backup.images.is_empty() {
+        backup.schema_version = 3
     }
     Ok(backup)
 }
@@ -707,6 +772,21 @@ pub enum Action {
     },
 }
 
+fn commit_deletion(tx: rusqlite::Transaction<'_>, before: HashSet<String>) -> Result<()> {
+    let root = data_dir(&tx);
+    let after = crate::storage_info::references(&tx, true)?;
+    tx.commit()?;
+    // A filesystem failure must not report a committed deletion as rolled back.
+    if !root.as_os_str().is_empty() {
+        for name in before.difference(&after) {
+            if images::remove_owned(&root, name).is_err() {
+                eprintln!("Não foi possível remover uma imagem sem referência.");
+            }
+        }
+    }
+    Ok(())
+}
+
 pub fn execute(db: &mut Connection, action: Action) -> Result<Value> {
     let time = now();
     let key = Uuid::new_v4().to_string();
@@ -748,6 +828,7 @@ pub fn execute(db: &mut Connection, action: Action) -> Result<Value> {
         }
         Action::DeleteProject { id, count } => {
             let tx = db.transaction()?;
+            let before = crate::storage_info::references(&tx, false)?;
             let n = tx.execute(
                 "DELETE FROM projects WHERE id=?1 AND (SELECT count(*) FROM notes WHERE project=?1)=?2",
                 params![id, count],
@@ -757,7 +838,7 @@ pub fn execute(db: &mut Connection, action: Action) -> Result<Value> {
                 "DELETE FROM tags WHERE id NOT IN (SELECT DISTINCT tag_id FROM note_tags)",
                 [],
             )?;
-            tx.commit()?;
+            commit_deletion(tx, before)?;
             1
         }
         Action::ImportNotes { project, notes } => {
@@ -788,13 +869,14 @@ pub fn execute(db: &mut Connection, action: Action) -> Result<Value> {
         }
         Action::DeleteNote { id } => {
             let tx = db.transaction()?;
+            let before = crate::storage_info::references(&tx, false)?;
             let n = tx.execute("DELETE FROM notes WHERE id=?", [id])?;
             check(n == 1)?;
             tx.execute(
                 "DELETE FROM tags WHERE id NOT IN (SELECT DISTINCT tag_id FROM note_tags)",
                 [],
             )?;
-            tx.commit()?;
+            commit_deletion(tx, before)?;
             1
         }
         Action::TrashNote { id } => {
@@ -814,12 +896,13 @@ pub fn execute(db: &mut Connection, action: Action) -> Result<Value> {
         )?,
         Action::EmptyTrash => {
             let tx = db.transaction()?;
+            let before = crate::storage_info::references(&tx, false)?;
             tx.execute("DELETE FROM notes WHERE deleted_at IS NOT NULL", [])?;
             tx.execute(
                 "DELETE FROM tags WHERE id NOT IN (SELECT DISTINCT tag_id FROM note_tags)",
                 [],
             )?;
-            tx.commit()?;
+            commit_deletion(tx, before)?;
             return Ok(Value::Null);
         }
         Action::Favorite { id, favorite } => db.execute(
@@ -1064,6 +1147,62 @@ mod tests {
     }
 
     #[test]
+    fn deleting_preserves_drafts_and_history() -> Result<()> {
+        for draft in [false, true] {
+            let dir = tempfile::tempdir()?;
+            let mut db = Connection::open(dir.path().join("db"))?;
+            init(&mut db)?;
+            let name = images::store(dir.path(), "data:image/gif;base64,R0lGODlh")?;
+            let p = act(&mut db, json!({"op":"project","name":"P"}));
+            let body = format!("![foto]({name})");
+            let a = act(
+                &mut db,
+                json!({"op":"create","project":p,"title":"N","body":body}),
+            );
+            let b = act(
+                &mut db,
+                json!({"op":"create","project":p,"title":"B","body":""}),
+            );
+            let sql = if draft {
+                "INSERT INTO note_drafts VALUES(?1,'B',?2,0,'today')"
+            } else {
+                "INSERT INTO note_versions VALUES('v',?1,'B',?2,'today')"
+            };
+            db.execute(sql, params![b.as_str().unwrap(), body])?;
+            let wrong = serde_json::from_value(json!({"op":"deleteProject","id":p,"count":1}))?;
+            assert!(execute(&mut db, wrong).is_err());
+            act(&mut db, json!({"op":"deleteNote","id":a}));
+            assert!(images::read(dir.path(), &name).is_ok());
+            act(&mut db, json!({"op":"deleteNote","id":b}));
+            assert!(!dir.path().join(name).exists());
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn cleanup_after_permanent_deletion() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let mut db = Connection::open(dir.path().join("db"))?;
+        init(&mut db)?;
+        let name = images::store(dir.path(), "data:image/gif;base64,R0lGODlh")?;
+        let path = dir.path().join(&name);
+        let p = act(&mut db, json!({"op":"project","name":"P"}));
+        let create =
+            json!({"op":"create","project":p,"title":"N","body":format!("![foto]({name})")});
+        let a = act(&mut db, create.clone());
+        let b = act(&mut db, create.clone());
+        act(&mut db, json!({"op":"deleteNote","id":a}));
+        act(&mut db, json!({"op":"trashNote","id":b}));
+        assert!(images::read(dir.path(), &name).is_ok());
+        act(&mut db, json!({"op":"emptyTrash"}));
+        assert!(!path.exists() && !dir.path().join(format!("{name}.sha256")).exists());
+        images::store(dir.path(), "data:image/gif;base64,R0lGODlh")?;
+        act(&mut db, create);
+        act(&mut db, json!({"op":"deleteProject","id":p,"count":1}));
+        assert!(!path.exists());
+        Ok(())
+    }
+    #[test]
     fn image_backup_export_and_restore() -> Result<()> {
         let root = tempfile::tempdir()?;
         let target = tempfile::tempdir()?;
@@ -1096,6 +1235,21 @@ mod tests {
             images::read(exported.path(), &key)?,
             images::read(target.path(), &key)?
         );
+        assert_eq!(backup.schema_version, 4);
+        std::fs::remove_file(root.path().join(&key))?;
+        assert!(matches!(snapshot(&db), Err(Error::MissingImage)));
+        let partial = inspect_backup(&db)?;
+        assert_eq!(partial.issues()[0]["title"], "N");
+        partial.validate()?;
+        assert_eq!(partial.missing_images.len(), 1);
+        let partial_root = tempfile::tempdir()?;
+        let mut partial_db = Connection::open(partial_root.path().join("db"))?;
+        init(&mut partial_db)?;
+        restore(
+            &mut partial_db,
+            serde_json::from_slice(&serde_json::to_vec(&partial)?)?,
+        )?;
+        assert_eq!(inspect_backup(&partial_db)?.issues().len(), 1);
         let mut broken = backup;
         broken.images.clear();
         assert!(restore(&mut clean, broken).is_err());

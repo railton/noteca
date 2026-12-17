@@ -1,3 +1,4 @@
+import { useImageDrop } from "./drop";
 import { basicSetup } from "codemirror";
 import { EditorView } from "@codemirror/view";
 import { markdown } from "@codemirror/lang-markdown";
@@ -79,10 +80,28 @@ export default function CodeEditor({
       view.destroy();
     };
   }, [label, noteId]);
+  const drop = useImageDrop(noteId, (x, y) => {
+    if (!target) return () => {};
+    let pos = target.posAtCoords({ x, y }) ?? target.state.selection.main.head;
+    return (src, alt) => {
+      if (!parent.current?.contains(target.dom)) return;
+      const reference = "![" + alt.replaceAll("\\", "\\\\") + "](" + src + ")";
+      const from = Math.min(pos, target.state.doc.length);
+      const line = target.state.doc.lineAt(from);
+      const insert =
+        from === line.from && line.length ? reference + "\n\n" : reference;
+      pos = from + insert.length;
+      target.dispatch({
+        changes: { from, insert },
+        selection: { anchor: pos },
+        scrollIntoView: true,
+      });
+    };
+  });
   return (
     <>
       {target && <FindBar target={target} />}
-      <div ref={parent} className={styles.code} />
+      <div ref={parent} className={styles.code} {...drop} />
     </>
   );
 }

@@ -97,6 +97,7 @@ type Workspace = Omit<Snapshot, "preferences" | "tags"> & {
   status: "saved" | "pending" | "failed";
   busy: boolean;
   blocked: boolean;
+  imageCount: number;
   generation: number;
 };
 
@@ -110,6 +111,7 @@ export const useWorkspace = create<Workspace>(() => ({
   status: "saved",
   busy: false,
   blocked: false,
+  imageCount: 0,
   generation: 0,
 }));
 
@@ -279,19 +281,19 @@ export function edit(change: Partial<Pick<Note, "title" | "bodyMarkdown">>) {
 }
 
 let images = Promise.resolve();
-let pendingImages = 0;
+
 export function queueImage(work: () => Promise<void>) {
-  pendingImages++;
+  set({ imageCount: get().imageCount + 1 });
   images = images
     .then(work)
     .catch(report)
     .finally(() => {
-      pendingImages--;
+      set({ imageCount: get().imageCount - 1 });
     });
 }
-export const processingImages = () => pendingImages > 0;
+export const processingImages = () => get().imageCount > 0;
 export async function flush() {
-  while (pendingImages) await images;
+  while (processingImages()) await images;
 
   if (get().blocked)
     throw Error(getMessages(get().prefs.language).fixFormattingBeforeLeaving);

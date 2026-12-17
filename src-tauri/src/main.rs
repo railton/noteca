@@ -2,7 +2,10 @@
 
 mod automatic;
 mod database;
+#[cfg(target_os = "linux")]
+mod drops;
 mod images;
+mod storage_info;
 mod updater;
 use database::{Backup, Error, Result};
 use rusqlite::Connection;
@@ -20,16 +23,31 @@ struct Storage {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 enum Request {
-    Db { action: database::Action },
+    Db {
+        action: database::Action,
+    },
     Import,
     AutoBackup,
-    Export { name: String, text: String },
+    Export {
+        name: String,
+        text: String,
+    },
     Backup,
+    PartialBackup,
+    CheckBackup,
+    StorageInfo,
+    OpenData,
     Preview,
     Restore,
     Cancel,
     ClipboardImage,
-    StoreImage { url: String },
+    StoreImage {
+        url: String,
+    },
+    #[cfg(target_os = "linux")]
+    DroppedImage {
+        token: String,
+    },
     CheckUpdate,
     InstallUpdate,
     OpenReleases,
@@ -167,6 +185,8 @@ fn dispatch(app: AppHandle, storage: &Mutex<Storage>, input: Request) -> Result<
     let root = || app.path().app_local_data_dir().map_err(|_| Error::Invalid);
     let lock = || storage.lock().map_err(|_| Error::Invalid);
     match input {
+        #[cfg(target_os = "linux")]
+        Request::DroppedImage { token } => drops::take(&app, &token),
         Request::StoreImage { url } => Ok(json!(images::store(&root()?, &url)?)),
         Request::Db { action } => database::execute(&mut lock()?.db, action),
         Request::AutoBackup => automatic::check(
@@ -199,9 +219,49 @@ fn dispatch(app: AppHandle, storage: &Mutex<Storage>, input: Request) -> Result<
             Ok(Value::Array(result))
         }
         Request::Export { name, text } => save(&app, &name, "md", text.as_bytes()),
-        Request::Backup => {
-            let data = serde_json::to_vec_pretty(&database::snapshot(&lock()?.db)?)?;
-            save(&app, "Noteca-backup", "json", &data)
+        Request::StorageInfo => storage_info::measure(&root()?, &lock()?.db),
+        Request::OpenData => {
+            let folder = root()?;
+            #[cfg(target_os = "windows")]
+            let opener = "explorer.exe";
+            #[cfg(not(target_os = "windows"))]
+            let opener = "xdg-open";
+            let mut child = std::process::Command::new(opener).arg(folder).spawn()?;
+            std::thread::spawn(move || {
+                let _ = child.wait();
+            });
+            Ok(Value::Null)
+        }
+        Request::CheckBackup | Request::Backup | Request::PartialBackup => {
+            let backup = database::inspect_backup(&lock()?.db)?;
+            backup.validate()?;
+            let issues = backup.issues();
+            if matches!(input, Request::CheckBackup)
+                || (!issues.is_empty() && !matches!(input, Request::PartialBackup))
+            {
+                return Ok(json!({"issues":issues}));
+            }
+            #[derive(serde::Serialize)]
+            struct Export<'a> {
+                #[serde(flatten)]
+                backup: &'a Backup,
+                #[serde(skip_serializing_if = "Vec::is_empty")]
+                report: Vec<Value>,
+            }
+            let name = if issues.is_empty() {
+                "Noteca-backup"
+            } else {
+                "Noteca-parcial"
+            };
+            save(
+                &app,
+                name,
+                "json",
+                &serde_json::to_vec_pretty(&Export {
+                    backup: &backup,
+                    report: issues,
+                })?,
+            )
         }
         Request::Preview => {
             lock()?.pending = None;
@@ -215,7 +275,7 @@ fn dispatch(app: AppHandle, storage: &Mutex<Storage>, input: Request) -> Result<
             };
             let backup: Backup = serde_json::from_slice(&std::fs::read(selected(file, "json")?)?)?;
             backup.validate()?;
-            let summary = json!({"projects":backup.projects.len(),"notes":backup.notes.len()});
+            let summary = json!({"projects":backup.projects.len(),"notes":backup.notes.len(),"issues":backup.issues()});
             lock()?.pending = Some(backup);
             Ok(summary)
         }
@@ -253,7 +313,12 @@ async fn request(app: AppHandle, input: Request) -> std::result::Result<Value, S
 }
 
 fn main() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "linux")]
+    let builder = builder
+        .manage(drops::Pending::default())
+        .on_window_event(drops::receive);
+    builder
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();

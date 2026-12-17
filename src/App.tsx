@@ -665,6 +665,7 @@ export function App() {
       {batch.notice}
       {modal && (
         <Actions
+          record={batch.record}
           modal={modal}
           close={close}
           created={() => {

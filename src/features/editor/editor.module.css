@@ -690,3 +690,32 @@
   width: 17px;
   height: 17px;
 }
+.viewer {
+  max-width: 94vw;
+  width: fit-content;
+  max-height: 94vh;
+}
+.viewer > div:last-child {
+  max-height: 76vh;
+  max-width: 86vw;
+  overflow: auto;
+  margin-top: 10px;
+}
+.viewer img {
+  display: block;
+  max-width: 100%;
+  max-height: 76vh;
+}
+.viewer img[data-zoom="true"] {
+  max-width: none;
+  max-height: none;
+}
+.visual img[data-unavailable] {
+  border: 1px dashed var(--nt-danger);
+  min-height: 34px;
+  min-width: 80px;
+}
+.missing {
+  color: var(--nt-danger);
+  margin: 4px 16px;
+}

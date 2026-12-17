@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useBackup } from "../../stores/backup";
 import { Dialog } from "../../components/Dialog";
-import { file } from "../../repositories/local";
+import { file, type Problem, type StorageInfo } from "../../repositories/local";
 import {
   prefer,
   run,
@@ -22,6 +22,63 @@ import { ThemeSelect } from "./ThemeSelect";
 import { LanguageSelect } from "./LanguageSelect";
 import styles from "./settings.module.css";
 
+function bytes(n: number) {
+  const i = Math.min(
+    3,
+    Math.max(0, Math.floor(Math.log(n || 1) / Math.log(1024))),
+  );
+  return (
+    (n / 1024 ** i).toLocaleString(undefined, { maximumFractionDigits: 1 }) +
+    " " +
+    ["B", "KiB", "MiB", "GiB"][i]
+  );
+}
+function Usage() {
+  const { t } = useI18n();
+  const [info, setInfo] = useState<StorageInfo>();
+  useEffect(() => {
+    let active = true;
+    void Promise.resolve(file("storageInfo"))
+      .then((data) => {
+        if (active && data) setInfo(data);
+      })
+      .catch(report);
+    return () => {
+      active = false;
+    };
+  }, []);
+  return (
+    info && (
+      <div>
+        <p>{t.diskUsage}</p>
+        <strong>
+          {[info.database, info.images, info.backups].map(bytes).join(" · ")}
+        </strong>
+        <p>
+          {t.unusedImages} ({info.unused}) · {bytes(info.unusedBytes)}
+        </p>
+        <button type="button" onClick={() => file("openData").catch(report)}>
+          {t.openData}
+        </button>
+      </div>
+    )
+  );
+}
+function Issues({ issues }: { issues: Problem[] }) {
+  const { t } = useI18n();
+  return (
+    <div role="alert">
+      <strong>{t.incompleteBackup}</strong>
+      <ul className={styles.issues}>
+        {issues.map(({ title, file, history }, i) => (
+          <li key={i}>
+            {title} {history && "(" + t.historyImage + ")"} · {file}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 export function Settings({ close }: { close: () => void }) {
   const { t } = useI18n();
   const prefs = useWorkspace((s) => s.prefs);
@@ -29,10 +86,14 @@ export function Settings({ close }: { close: () => void }) {
   const features = resolveFeatures(prefs.features);
   const checkUpdatesEnabled = prefs.checkUpdates !== false;
   const updater = useUpdater();
-  const [preview, set] = useState<{ projects: number; notes: number } | null>(
-    null,
-  );
+  const [preview, set] = useState<{
+    issues?: Problem[];
+    projects: number;
+    notes: number;
+  } | null>(null);
   const [saved, success] = useState(false);
+  const [issues, show] = useState<Problem[]>();
+  const [partial, savedPartial] = useState(false);
 
   const featureItems: ReadonlyArray<[keyof FeatureFlags, string]> = [
     ["favorites", t.featureFavorites],
@@ -239,6 +300,7 @@ export function Settings({ close }: { close: () => void }) {
             <h3>{t.localStorageTitle}</h3>
           </div>
           <p>{t.localStorageDesc}</p>
+          <Usage />
           <label>
             {t.autoBackup}
             <select
@@ -266,7 +328,11 @@ export function Settings({ close }: { close: () => void }) {
               onClick={() =>
                 run(async () => {
                   success(false);
-                  success(await file("backup"));
+                  savedPartial(false);
+                  show(undefined);
+                  const result = await file("backup");
+                  if (typeof result === "boolean") success(result);
+                  else show(result.issues);
                 })
               }
             >
@@ -278,10 +344,39 @@ export function Settings({ close }: { close: () => void }) {
             >
               {t.chooseBackup}
             </button>
+            <button
+              type="button"
+              onClick={() =>
+                run(async () => {
+                  success(false);
+                  savedPartial(false);
+                  show(undefined);
+                  show((await file("checkBackup")).issues);
+                })
+              }
+            >
+              {t.verifyBackup}
+            </button>
             {saved && <small role="status">{t.backupSaved}</small>}
+            {issues?.length === 0 && <small role="status">{t.checkOk}</small>}
+            {partial && <small role="status">{t.partialSaved}</small>}
           </div>
+          {issues && issues.length > 0 && (
+            <div className={styles.restoreBox}>
+              <Issues issues={issues} />
+              <button
+                type="button"
+                onClick={() =>
+                  run(async () => savedPartial(await file("partialBackup")))
+                }
+              >
+                {t.partialBackup}
+              </button>
+            </div>
+          )}
           {preview && (
             <div className={styles.restoreBox}>
+              {!!preview.issues?.length && <Issues issues={preview.issues} />}
               <p>{t.restoreSummary(preview.projects, preview.notes)}</p>
               <div className="row">
                 <button

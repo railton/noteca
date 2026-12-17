@@ -3,7 +3,13 @@ import type { Editor } from "@tiptap/core";
 import { useI18n } from "../../i18n/useI18n";
 import styles from "./editor.module.css";
 
-export function ImageSize({ editor }: { editor: Editor }) {
+export function ImageSize({
+  editor,
+  previewImage,
+}: {
+  editor: Editor;
+  previewImage: (image: HTMLImageElement) => void;
+}) {
   const { t } = useI18n();
   const [preview, setPreview] = useState<number>();
   const current = editor.getAttributes("image").width;
@@ -65,6 +71,15 @@ export function ImageSize({ editor }: { editor: Editor }) {
   }, [editor, position]);
   return (
     <div className={styles.resize}>
+      <button
+        onClick={() => {
+          const img = editor.view.nodeDOM(position);
+          if (img instanceof HTMLImageElement && img.naturalWidth)
+            previewImage(img);
+        }}
+      >
+        {t.previewImage}
+      </button>
       <span>{t.imageWidth}</span>
       {[null, "25%", "50%", "75%", "100%"].map((width) => (
         <button

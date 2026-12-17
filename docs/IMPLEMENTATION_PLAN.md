@@ -159,3 +159,19 @@ A 0.1.3 foi publicada após a validação das pipelines Linux e Windows e das as
 - Docker aprovou ESLint, Prettier, TypeScript, Vite, SQLite, rustfmt, Clippy, 82 testes Vitest, 13 Cargo e 24 Playwright. O navegador exercitou 40 trocas com tabela, imagem e edição, 30 atalhos rápidos e tentativas repetidas com conteúdo incompatível. O travamento intermitente relatado não foi reproduzido nesses cenários.
 - Em container sem rede com WebKitGTK, a colagem real no AppImage gravou a imagem e um caminho relativo no SQLite. Após 20 trocas e reinício, a imagem foi exibida e a janela voltou a 1100 × 700 na posição (82, 60).
 - Candidatos AppImage, DEB, RPM e NSIS cruzado em `build/{linux,windows}/0.1.5/`. Integridade SHA-256 conferida. Estágio de dependências de frontend em cache com lockfile idêntico. Falta validar a versão em Windows nativo, gerar MSI e testar instalação nas distribuições de destino. Sem publicação.
+
+### Complemento da 0.1.5
+
+1. Nomes curtos de imagens com verificação SHA-256, suporte às referências existentes e colisões.
+2. Verificação de backups, relatório e cópia parcial explícita. Medição do armazenamento local.
+3. Ampliação, indicação de processamento, imagem ausente e desfazer pelo menu.
+4. Ensaios com grandes imagens, repetição de alternâncias, memória e fechamento durante colagem. Refazer builds e revisão.
+
+5. Implementado o arraste de múltiplas imagens em ambos os modos. O teste GTK externo reproduziu a inserção incorreta de uma URI no WebKitGTK. A integração nativa corrigiu os dois modos.
+6. Implementada a remoção de imagens após exclusão definitiva. A lixeira, o histórico e os rascunhos protegem referências compartilhadas. Os testes incluem rollback, exclusão de projeto e esvaziamento da lixeira.
+
+### Verificação final do complemento
+
+- Aprovados 83 testes Vitest, 17 Cargo e 28 Playwright em Docker, além das verificações de qualidade e build. A restauração manual agora invalida a opção de desfazer o envio à lixeira.
+- No Chromium, 100 alternâncias com uma tabela e 20 referências de imagem mantiveram 751 nós e 310 ouvintes nas duas amostras após coleta de lixo. O heap JavaScript usado variou de 17,29 para 17,47 MB. O ensaio não descarta falhas intermitentes em outros ambientes.
+- AppImage offline com Xvfb e WebKitGTK aprovado no arraste de dois arquivos em cada modo, colagem, 20 alternâncias, reinício e fechamento logo após colar. Quatro pacotes locais gerados e verificados com SHA-256. Detalhes e pendências em [RETOMADA_0.1.5.md](RETOMADA_0.1.5.md).

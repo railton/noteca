@@ -8,7 +8,7 @@ import {
 import { FolderInput, Trash2, X } from "lucide-react";
 import type { NoteSummary, Project } from "../../types";
 import { db, type Change } from "../../repositories/local";
-import { run, reload } from "../../stores/workspace";
+import { run, reload, useWorkspace } from "../../stores/workspace";
 import { useI18n } from "../../i18n/useI18n";
 import css from "../../themes/app.module.css";
 
@@ -24,6 +24,21 @@ export function useNoteSelection(
   const { t } = useI18n();
   const [ids, setIds] = useState<string[]>([]);
   const [last, setLast] = useState<{ changes: Change[]; label: string }>();
+  const generation = useWorkspace((s) => s.generation);
+  useEffect(() => setLast(undefined), [generation]);
+  const notes = useWorkspace((s) => s.notes);
+  useEffect(() => {
+    // After a manual restore or permanent deletion the inverse no longer applies.
+    setLast((previous) => {
+      if (!previous) return;
+      const destinations = new Map(
+        notes.map((n) => [n.id, n.deletedAt ? null : n.projectId]),
+      );
+      return previous.changes.every((c) => destinations.get(c.id) === c.to)
+        ? previous
+        : undefined;
+    });
+  }, [notes]);
   const anchor = useRef("");
   const editorFocus = useRef<HTMLElement | null>(null);
   function rememberFocus() {
@@ -212,6 +227,10 @@ export function useNoteSelection(
     </div>
   );
   return {
+    record: (change: Change, label: string) => {
+      clear();
+      setLast({ changes: [change], label });
+    },
     bar,
     notice,
     accepts,

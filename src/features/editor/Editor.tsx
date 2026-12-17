@@ -1,3 +1,5 @@
+import { useImageDrop } from "./drop";
+import { ImagePreview } from "./ImagePreview";
 import {
   lazy,
   Suspense,
@@ -256,6 +258,8 @@ function Visual({
 }) {
   const { t } = useI18n();
   const spellcheck = useWorkspace((s) => s.prefs.spellcheck ?? false);
+  const [preview, show] = useState<HTMLImageElement>();
+  const [missing, warn] = useState(false);
   const pasteHandled = useRef(false);
   const pasteTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => clearTimeout(pasteTimer.current), []);
@@ -376,46 +380,6 @@ function Visual({
         });
         return true;
       },
-      handleDrop(view, event) {
-        const images = clipboardImages(event.dataTransfer);
-        if (images.length) {
-          event.preventDefault();
-          const hit = view.posAtCoords({
-            left: event.clientX,
-            top: event.clientY,
-          });
-          queueImage(async () => {
-            let insertAt = hit?.pos;
-            for (const file of images) {
-              try {
-                const src = await storeImage(await readImageDataUrl(file));
-                if (
-                  view.isDestroyed ||
-                  useWorkspace.getState().current?.id !== noteId
-                )
-                  return;
-                const node = view.state.schema.nodes.image?.create({
-                  src,
-                  alt: imageAlt(file),
-                });
-                if (!node) return;
-                const tr =
-                  insertAt != null
-                    ? view.state.tr.insert(
-                        Math.min(insertAt, view.state.doc.content.size),
-                        node,
-                      )
-                    : view.state.tr.replaceSelectionWith(node);
-                if (insertAt != null) insertAt += node.nodeSize;
-                view.dispatch(tr.scrollIntoView());
-              } catch (err) {
-                report(err);
-              }
-            }
-          });
-        }
-        return true;
-      },
       handleClick(_view, _pos, event) {
         if (event.target instanceof Element && event.target.closest("a")) {
           event.preventDefault();
@@ -455,13 +419,65 @@ function Visual({
     editor?.view.dom.setAttribute("aria-label", t.noteContentAria);
     if (editor) editor.view.dom.spellcheck = spellcheck;
   }, [editor, t.noteContentAria, spellcheck]);
+  useEffect(() => {
+    if (!editor) return;
+    const check = () =>
+      warn(!!editor.view.dom.querySelector("img[data-unavailable]"));
+    editor.on("update", check);
+    return () => {
+      editor.off("update", check);
+    };
+  }, [editor]);
+  const drop = useImageDrop(noteId, (left, top) => {
+    if (!editor) return () => {};
+    const view = editor.view;
+    let pos = view.posAtCoords({ left, top })?.pos ?? view.state.selection.from;
+    return (src, alt) => {
+      if (view.isDestroyed) return;
+      const node = view.state.schema.nodes.image.create({ src, alt });
+      const tr = view.state.tr.insert(
+        Math.min(pos, view.state.doc.content.size),
+        node,
+      );
+      pos = tr.mapping.map(pos);
+      view.dispatch(tr.scrollIntoView());
+    };
+  });
   return (
     editor && (
       <>
         <Toolbar editor={editor} />
-        <ContextTools editor={editor} />
+        {preview && (
+          <ImagePreview image={preview} close={() => show(undefined)} />
+        )}
+        {missing && (
+          <small role="alert" className={styles.missing}>
+            {t.missingImage}
+          </small>
+        )}
         <FindBar target={editor} />
-        <EditorContent className={styles.visual} editor={editor} />
+        <EditorContent
+          className={styles.visual}
+          editor={editor}
+          onErrorCapture={(e) => {
+            const img = e.target;
+            if (img instanceof HTMLImageElement && img.hasAttribute("src")) {
+              img.dataset.unavailable = "true";
+              img.title = t.missingImage;
+              warn(true);
+            }
+          }}
+          onDoubleClickCapture={(e) => {
+            const img = e.target;
+            if (img instanceof HTMLImageElement && img.naturalWidth) {
+              e.preventDefault();
+              e.stopPropagation();
+              show(img);
+            }
+          }}
+          {...drop}
+        />
+        <ContextTools editor={editor} preview={show} />
       </>
     )
   );
@@ -477,7 +493,7 @@ export function Editor({
   toggle: () => void;
 }) {
   const { lang, t } = useI18n();
-  const { status, prefs, blocked, projects } = useWorkspace();
+  const { imageCount, status, prefs, blocked, projects } = useWorkspace();
   const project = projects.find((p) => p.id === note.projectId);
   const features = resolveFeatures(prefs.features);
   const [retry, refresh] = useState(0);
@@ -770,6 +786,8 @@ export function Editor({
             className="danger"
             onClick={() =>
               run(async () => {
+                if (!window.confirm(t.deleteConfirm(note.title, true, 1)))
+                  return;
                 await db("deleteNote", { id: note.id });
                 await reload();
               })
@@ -815,7 +833,9 @@ export function Editor({
           </button>
         </div>
         <small>{t.wordCount(words)}</small>
-        {blocked ? (
+        {imageCount ? (
+          <small role="status">{t.processingImage}</small>
+        ) : blocked ? (
           <small>{t.pendingChange}</small>
         ) : status === "failed" ? (
           <button className="danger" onClick={() => flush().catch(report)}>

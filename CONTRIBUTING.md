@@ -74,3 +74,18 @@ cargo test --locked --manifest-path src-tauri/Cargo.toml
 - **Internacionalização:** todo texto visível na interface deve existir nos dicionários `pt-BR` e `en` em [`src/i18n/index.ts`](src/i18n/index.ts).
 - **Versionamento e releases:** ao atualizar a versão do aplicativo, mantenha o mesmo número em `package.json`, `src-tauri/Cargo.toml` e `src-tauri/tauri.conf.json`.
 - **Histórico Git:** escreva mensagens de commit claras e objetivas (ex.: `feat: ...`, `fix: ...`, `docs: ...`), sem mencionar assistentes ou modelos de IA em mensagens ou trailers de commit.
+
+### Arraste nativo de arquivos no Linux
+
+O teste `tests/linux-image-drop.sh` usa um processo GTK externo para soltar dois PNGs no AppImage em cada modo. Verifica os caminhos relativos, a deduplicação e a gravação no SQLite em um perfil descartável. Execute na raiz com uma imagem Debian que tenha WebKitGTK 4.1, GTK 3, Python 3, dbus-x11, Xvfb e xdotool. Substitua `$DESKTOP_IMAGE` pela imagem local de testes.
+
+```sh
+docker run --rm --network none --user 1000:1000 \
+  -e HOME=/tmp/noteca-drop-test -e DISPLAY=:88 \
+  -e XDG_DATA_HOME=/tmp/noteca-drop-test/data -e WEBKIT_DISABLE_DMABUF_RENDERER=1 \
+  -v "$PWD/build/linux/$(python3 scripts/version.py):/packages:ro" \
+  -v "$PWD/src-tauri/migrations:/migrations:ro" \
+  -v "$PWD/src-tauri/icons/128x128.png:/logo.png:ro" \
+  -v "$PWD/tests/linux-image-drop.sh:/smoke.sh:ro" \
+  "$DESKTOP_IMAGE" dbus-run-session -- sh /smoke.sh
+```

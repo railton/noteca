@@ -144,9 +144,12 @@ export async function readImageDataUrl(file: Blob): Promise<string> {
 }
 
 export async function readNativeClipboardImage(): Promise<string | null> {
-  const t = msg();
   const rawUrl = await clipboardImage();
   if (!rawUrl) return null;
+  return optimizeNativeImage(rawUrl);
+}
+export async function optimizeNativeImage(rawUrl: string) {
+  const t = msg();
   if (!allowedImage(rawUrl)) {
     throw new Error(t.imageUnsupportedFormat);
   }

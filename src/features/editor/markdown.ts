@@ -65,7 +65,9 @@ export const plain = (text: string) =>
 export const allowed = (url: string) =>
   /^(https?:\/\/|mailto:)[^\s<>]+$/i.test(url);
 export const localImage = (url: string) =>
-  /^images\/[a-f0-9]{64}\.(png|jpg|webp|gif)$/.test(url);
+  /^images\/(?:[a-f0-9]{64}|img-(?:[a-f0-9]{8}){1,8})\.(png|jpg|webp|gif)$/.test(
+    url,
+  );
 export const allowedImage = (url: string) =>
   localImage(url) ||
   /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/]+=*$/i.test(url);

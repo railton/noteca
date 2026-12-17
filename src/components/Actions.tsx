@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Dialog } from "./Dialog";
 import { Settings } from "../features/settings/Settings";
 import { exported } from "../features/editor/markdown";
-import { db, exportFile } from "../repositories/local";
+import { db, exportFile, type Change } from "../repositories/local";
 import {
   reload,
   resolveFeatures,
@@ -23,10 +23,12 @@ export function Actions({
   modal,
   close,
   created,
+  record,
 }: {
   modal: Modal;
   close: () => void;
   created: () => void;
+  record?: (change: Change, label: string) => void;
 }) {
   const { t } = useI18n();
   const { projects, notes, current, prefs } = useWorkspace();
@@ -73,6 +75,10 @@ export function Actions({
         await reload();
       } else if (kind === "move" && note) {
         await db("move", { id: note.id, project: target });
+        record?.(
+          { id: note.id, from: note.projectId, to: target },
+          t.moved(1, alternatives.find((p) => p.id === target)!.name),
+        );
         await reload(target, note.id);
       } else if (note) {
         const revision = useWorkspace
@@ -201,6 +207,10 @@ export function Actions({
                   onClick={() =>
                     run(async () => {
                       await db("trashNote", { id: note.id });
+                      record?.(
+                        { id: note.id, from: note.projectId, to: null },
+                        t.trashedCount(1),
+                      );
                       await reload();
                       close();
                     })

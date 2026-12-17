@@ -49,7 +49,13 @@ export function TableTools({ editor }: { editor: Editor }) {
   );
 }
 
-export function ContextTools({ editor }: { editor: Editor }) {
+export function ContextTools({
+  editor,
+  preview,
+}: {
+  editor: Editor;
+  preview: (image: HTMLImageElement) => void;
+}) {
   const { t } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
   const [point, setPoint] = useState<{ left: number; top: number }>();
@@ -95,7 +101,9 @@ export function ContextTools({ editor }: { editor: Editor }) {
   }, [point]);
   return (
     <>
-      {editor.isActive("image") && <ImageSize editor={editor} />}
+      {editor.isActive("image") && (
+        <ImageSize editor={editor} previewImage={preview} />
+      )}
       {editor.isActive("codeBlock") && (
         <div className={styles.resize}>
           <label>
