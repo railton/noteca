@@ -1087,8 +1087,8 @@ test("alternância repetida preserva tabela, imagem e edições sem travar", asy
   await page.reload();
   const visual = page.locator(".tiptap"),
     md = page.locator(".cm-content");
-  await visual.locator("p").first().click();
-  await page.keyboard.press("Home");
+  await visual.locator("p").first().click({ position: { x: 2, y: 4 } });
+  await page.keyboard.press("Control+Home");
   await page.keyboard.insertText("Edição rápida ");
   const start = Date.now();
   const cdp = await page.context().newCDPSession(page);
@@ -1149,8 +1149,8 @@ test("alternância repetida preserva tabela, imagem e edições sem travar", asy
     body: String(Date.now() - start) + " ms com asserções",
     contentType: "text/plain",
   });
-  await visual.locator("p").first().click();
-  await page.keyboard.press("Home");
+  await visual.locator("p").first().click({ position: { x: 2, y: 4 } });
+  await page.keyboard.press("Control+Home");
   await page.keyboard.insertText("Final ");
   await expect(page.getByText("Salvo localmente")).toBeVisible();
   await page.reload();
