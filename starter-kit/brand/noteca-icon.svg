@@ -1,1 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Noteca"><rect x="2" y="2" width="60" height="60" rx="14" fill="#6944C5"/><path d="M16 47 L22 17 H29 L40 35 L44 17 H51 L45 47 H38 L27 29 L23 47 Z" fill="#FFFFFF"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 344 344" role="img" aria-label="Noteca — notas empilhadas">
+<rect width="344" height="344" rx="96" fill="#792CE8"/>
+<rect x="133" y="53" width="158" height="162" rx="39" fill="#CFB0FA"/>
+<rect x="91" y="85" width="168" height="171" rx="35" fill="#E4D0FC" stroke="#792CE8" stroke-width="8"/>
+<rect x="50" y="119" width="174" height="177" rx="34" fill="#FCFBFD" stroke="#792CE8" stroke-width="6"/>
+<path d="M91 171H184 M91 209H177 M91 247H143" stroke="#CAA3F8" stroke-width="21" stroke-linecap="round" fill="none"/>
+</svg>

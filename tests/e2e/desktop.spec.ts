@@ -944,6 +944,32 @@ test("seleção múltipla, arraste e desfazer nos dois temas", async ({
       .first()
       .click();
     await expect(page.locator(".tiptap tr")).toHaveCount(4);
+    const firstRow = page
+      .locator('button[draggable="true"]')
+      .filter({ hasText: "Planejamento da semana" });
+    const target = page.getByRole("button", { name: /^Trabalho 0/ });
+    const singleFrom = (await firstRow.boundingBox())!;
+    const to = (await target.boundingBox())!;
+    await page.mouse.move(singleFrom.x + 80, singleFrom.y + 22);
+    await page.mouse.down();
+    await page.mouse.move(to.x + 15, to.y + 8, { steps: 14 });
+    await page.mouse.move(to.x + 20, to.y + 8);
+    await expect(page.locator('[data-drop="true"]')).toContainText("Trabalho");
+    await page.screenshot({
+      path: info.outputPath("arraste-" + theme + ".png"),
+    });
+    await page.mouse.up();
+    await expect(page.getByText("1 nota movida para Trabalho")).toBeVisible();
+    await page
+      .getByRole("status")
+      .getByRole("button", { name: "Desfazer" })
+      .click();
+    await expect(page.getByText("4 notas", { exact: true })).toBeVisible();
+    await page
+      .locator("strong")
+      .filter({ hasText: "Planejamento da semana" })
+      .first()
+      .click();
     await page
       .getByText("Reunião de design", { exact: true })
       .click({ modifiers: ["Control"] });
@@ -952,9 +978,7 @@ test("seleção múltipla, arraste e desfazer nos dois temas", async ({
       .click({ modifiers: ["Control"] });
     await expect(page.getByText("3 selecionadas")).toBeVisible();
     const row = page.locator('[data-chosen="true"] button:first-child').first();
-    const target = page.getByRole("button", { name: /^Trabalho 0/ });
     const from = (await row.boundingBox())!;
-    const to = (await target.boundingBox())!;
     await page.mouse.move(from.x + 80, from.y + 22);
     await page.mouse.down();
     await page.mouse.move(to.x + 15, to.y + 8, { steps: 14 });
@@ -1285,4 +1309,44 @@ test("um formato inválido no lote não impede a inserção do próximo arquivo"
   });
   await expect(page.getByRole("alert")).toContainText(/não suportado/);
   await expect(visual.locator("img[src]")).toHaveAttribute("alt", "valida");
+});
+test("dropdown de mover em lote segue o padrão visual, fecha no Esc e permite desfazer", async ({
+  page,
+}, info) => {
+  await seedPanels(page);
+  await page.reload();
+  for (const theme of ["light", "dark"] as const) {
+    await page.getByRole("button", { name: "Configurações" }).click();
+    await page.getByRole("combobox", { name: "Tema" }).click();
+    await page
+      .getByRole("option", { name: theme === "light" ? "Claro" : "Escuro" })
+      .click();
+    await page.keyboard.press("Escape");
+    await page
+      .getByText("Reunião de design", { exact: true })
+      .click({ modifiers: ["Control"] });
+    const combo = page.getByRole("combobox", {
+      name: "Mover para outro projeto",
+    });
+    await combo.click();
+    await expect(
+      page.getByRole("listbox", { name: "Projeto de destino" }),
+    ).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath("mover-lote-" + theme + ".png"),
+    });
+    await page.keyboard.press("Escape");
+    await expect(
+      page.getByRole("listbox", { name: "Projeto de destino" }),
+    ).toHaveCount(0);
+    await expect(page.getByText("2 selecionadas")).toBeVisible();
+    await combo.click();
+    await page.getByRole("option", { name: "Trabalho" }).click();
+    await expect(page.getByText("2 notas movidas para Trabalho")).toBeVisible();
+    await page
+      .getByRole("status")
+      .getByRole("button", { name: "Desfazer" })
+      .click();
+    await expect(page.getByText("4 notas", { exact: true })).toBeVisible();
+  }
 });

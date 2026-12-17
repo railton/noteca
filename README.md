@@ -2,7 +2,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="src/assets/brand/noteca-logo-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="src/assets/brand/noteca-logo-light.svg" />
-    <img alt="Noteca" src="src/assets/brand/noteca-logo-light.svg" width="180" />
+    <img alt="Noteca" src="src/assets/brand/noteca-logo-light.svg" width="210" />
   </picture>
 </p>
 
@@ -146,10 +146,11 @@ As sete cópias automáticas mais recentes ficam na subpasta `backups` ao lado d
 
 ## Roadmap
 
-### 0.1.5 candidata local
+### 0.1.5 publicada
 
+- Identidade visual atualizada para o Brand Kit v2 (*Proposta 2 — Notas empilhadas*), com novos SVGs claro/escuro, favicon e ícones desktop para Windows e Linux.
 - Arraste uma nota diretamente da lista para um projeto, mesmo que outra nota esteja aberta. O projeto de origem permanece visível. A notificação oferece **Desfazer** por 15 segundos. Isso também vale para mover uma nota ou enviá-la à lixeira pelo menu.
-- Use Ctrl+clique para alternar a seleção ou Shift+clique para marcar um intervalo. Arraste o grupo ou use **Mover** na barra de seleção. A lixeira exige confirmação. Esc cancela a seleção.
+- Use Ctrl+clique para alternar a seleção ou Shift+clique para marcar um intervalo. Arraste o grupo ou use o menu **Mover** na barra de seleção. A lixeira exige confirmação. Esc fecha o menu ou cancela a seleção.
 - O tamanho, a posição e o estado maximizado da janela são restaurados ao abrir.
 - Arraste uma ou várias imagens do gerenciador de arquivos para o corpo da nota em Visual ou Markdown. Aceita PNG, JPEG, GIF e WebP de até 10 MiB por arquivo. No Visual, dê dois cliques na imagem ou selecione **Ampliar imagem**. Esc fecha a visualização.
 - Cada nota tem um UUID estável. Imagens coladas ou arrastadas ficam na pasta compartilhada `images` ao lado de `noteca.sqlite3`. O Markdown mostra um caminho como `![Foto](images/img-a7f32b91.png)`. Ao alternar do Visual para o Markdown, imagens embutidas compatíveis são convertidas em arquivos. A nota original permanece disponível se a conversão falhar.
@@ -214,6 +215,7 @@ O Noteca é desenvolvido com **Tauri 2**, **Rust** (`rusqlite` + FTS5), **React 
 
 Para manter este README focado em quem usa o aplicativo, a documentação de engenharia está organizada em arquivos dedicados:
 
+- **[Guia de marca (Brand Kit v2)](docs/BRAND.md)** — identidade visual oficial (*Proposta 2 — Notas empilhadas*), aplicações claro/escuro, área de respiro e ícones desktop Windows/Linux.
 - **[Guia de desenvolvimento e contribuição](CONTRIBUTING.md)** — pré-requisitos nativos, comandos Docker de build, execução da suíte de testes e padrões de código.
 - **[Arquitetura e estrutura do projeto](docs/ARCHITECTURE.md)** — stack tecnológica detalhada, árvore de diretórios, contratos IPC, modelo SQLite e decisões técnicas.
 - **[Distribuição e empacotamento](docs/DISTRIBUTION.md)** — geração de instaladores Linux/Windows, assinaturas do auto-updater e benchmarks de tamanho.

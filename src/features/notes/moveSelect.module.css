@@ -1,0 +1,125 @@
+.wrap {
+  display: inline-flex;
+}
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  height: 32px;
+  padding: 0 var(--nt-space-8);
+  margin-right: 0;
+  border-radius: var(--nt-radius-control);
+  border: 1px solid var(--nt-border);
+  background: var(--nt-selected);
+  color: var(--nt-selected-text);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.trigger:hover:not(:disabled) {
+  border-color: var(--nt-muted);
+}
+
+.trigger:focus-visible,
+.trigger[aria-expanded="true"] {
+  outline: 2px solid var(--nt-focus);
+  outline-offset: -2px;
+}
+
+.trigger:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.chevron {
+  width: 14px;
+  height: 14px;
+  color: var(--nt-muted);
+}
+
+.trigger[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
+}
+
+.list {
+  position: absolute;
+  z-index: 20;
+  inset-inline: 0;
+  top: calc(100% + var(--nt-space-4));
+  background: var(--nt-panel);
+  border: 1px solid var(--nt-border);
+  border-radius: var(--nt-radius-panel);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 14%);
+  list-style: none;
+  margin: 0;
+  padding: var(--nt-space-4);
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.heading {
+  padding: 6px var(--nt-space-8) 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--nt-muted);
+  user-select: none;
+}
+
+.list li[role="option"] {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--nt-space-8);
+  min-height: 36px;
+  border-radius: var(--nt-radius-control);
+  padding: 6px var(--nt-space-8);
+  font-size: 13px;
+  color: var(--nt-text);
+  cursor: pointer;
+}
+
+.list li[role="option"] svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--nt-muted);
+}
+
+.label {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.check {
+  margin-left: auto;
+  width: 14px;
+  height: 14px;
+}
+
+.list li[role="option"][data-active="true"] {
+  background: var(--nt-selected);
+  color: var(--nt-selected-text);
+}
+
+.list li[role="option"][data-active="true"] svg {
+  color: inherit;
+}
+
+.list li[role="option"][aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (forced-colors: active) {
+  .list li[role="option"][data-active="true"] {
+    outline: 1px solid Highlight;
+  }
+}

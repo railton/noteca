@@ -11,7 +11,10 @@
   z-index: 15;
 }
 .top img {
-  width: 120px;
+  height: 40px;
+  width: auto;
+  display: block;
+  flex: none;
 }
 .topActions {
   display: flex;
@@ -206,7 +209,8 @@
     gap: 5px;
   }
   .top img {
-    width: 88px;
+    height: 30px;
+    width: auto;
   }
 }
 .pager {
@@ -225,13 +229,13 @@
   cursor: grabbing;
 }
 .batch,
-.batchNotice,
-.move {
+.batchNotice {
   display: flex;
   align-items: center;
   gap: 4px;
 }
 .batch {
+  position: relative;
   flex-wrap: wrap;
   min-height: 34px;
 }
@@ -241,30 +245,10 @@
   margin-right: auto;
   color: var(--nt-selected-text);
 }
-.batch button,
-.move {
+.batch > button {
   height: 32px;
   padding: 6px;
   min-width: 30px;
-}
-.move {
-  position: relative;
-  flex-direction: row;
-  color: var(--nt-selected-text);
-  background: var(--nt-selected);
-  font-size: 13px;
-  border-radius: 6px;
-  padding-inline: 9px;
-}
-.move:focus-within {
-  outline: 2px solid var(--nt-focus);
-}
-.move select {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  cursor: pointer;
-  width: 100%;
 }
 .batchNotice {
   position: fixed;

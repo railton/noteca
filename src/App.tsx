@@ -498,7 +498,12 @@ export function App() {
   return (
     <>
       <header className={css.top}>
-        <img src={color === "light" ? light : dark} alt="Noteca" />
+        <img
+          src={color === "light" ? light : dark}
+          alt="Noteca"
+          width={122}
+          height={40}
+        />
         {width < 1000 && activeView && !focus && (
           <button
             aria-label={t.showProjects}

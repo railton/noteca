@@ -5,12 +5,13 @@ import {
   type MouseEvent,
   type DragEvent,
 } from "react";
-import { FolderInput, Trash2, X } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 import type { NoteSummary, Project } from "../../types";
 import { db, type Change } from "../../repositories/local";
 import { run, reload, useWorkspace } from "../../stores/workspace";
 import { useI18n } from "../../i18n/useI18n";
 import css from "../../themes/app.module.css";
+import { MoveSelect } from "./MoveSelect";
 
 const format = "application/x-noteca-notes";
 export function useNoteSelection(
@@ -68,7 +69,11 @@ export function useNoteSelection(
   useEffect(() => {
     if (!ids.length) return;
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !document.querySelector("dialog[open]"))
+      if (
+        e.key === "Escape" &&
+        !e.defaultPrevented &&
+        !document.querySelector("dialog[open]")
+      )
         clear();
     };
     window.addEventListener("keydown", key);
@@ -163,34 +168,13 @@ export function useNoteSelection(
       aria-label={t.selectedCount(selection.length)}
     >
       <strong aria-live="polite">{t.selectedCount(selection.length)}</strong>
-      <label className={css.move} title={t.moveToAnotherProject}>
-        <FolderInput />
-        {t.move}
-        <select
-          value=""
-          aria-label={t.moveToAnotherProject}
-          onChange={(e) => {
-            const dest = projects.find((p) => p.id === e.target.value);
-            if (dest) move(selection, dest);
-          }}
-        >
-          <option value="" disabled>
-            {t.destinationProject}
-          </option>
-          {projects.map((p) => (
-            <option
-              key={p.id}
-              value={p.id}
-              disabled={!selection.some((n) => n.projectId !== p.id)}
-            >
-              {p.name}
-              {projects.filter((x) => x.name === p.name).length > 1
-                ? " · " + p.id.slice(0, 6)
-                : ""}
-            </option>
-          ))}
-        </select>
-      </label>
+      <MoveSelect
+        projects={projects}
+        canMoveTo={(p) => selection.some((n) => n.projectId !== p.id)}
+        onSelect={(dest) => {
+          void move(selection, dest);
+        }}
+      />
       {trash && (
         <button
           title={t.moveToTrash}

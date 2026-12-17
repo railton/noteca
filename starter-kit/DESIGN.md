@@ -2,7 +2,7 @@
 
 ## Direção visual
 
-Uma aplicação desktop de produtividade, simples e consistente. Identidade Noteca com ícone N e violeta discreto. Evitar a estética de dashboards genéricos e de interfaces geradas automaticamente: utilizar linhas, superfícies sólidas, poucos raios de borda e hierarquia tipográfica; não usar gradientes, brilhos, emojis decorativos, ilustrações de fundo, sombras intensas, badges ou slogans repetidos na área de trabalho.
+Uma aplicação desktop de produtividade, simples e consistente. Identidade Noteca com o símbolo de três notas empilhadas (**Proposta 2 — Notas empilhadas**, detalhada em `docs/BRAND.md`) e violeta discreto nos tokens de UI. Evitar a estética de dashboards genéricos e de interfaces geradas automaticamente: utilizar linhas, superfícies sólidas, poucos raios de borda e hierarquia tipográfica; não usar gradientes, brilhos, emojis decorativos, ilustrações de fundo, sombras intensas, badges ou slogans repetidos na área de trabalho.
 
 ## Referências
 
@@ -48,7 +48,7 @@ Janela de referência: 1440 × 900 px. Barra superior de 56 px. Abaixo, três pa
 
 | Componente | Especificação |
 |---|---|
-| Marca | Ícone N + nome Noteca, sem slogan permanente na barra |
+| Marca | Símbolo de três notas empilhadas + wordmark `noteca` (`noteca-logo-light.svg` / `noteca-logo-dark.svg`), sem slogan permanente na barra |
 | Projeto | Ícone de pasta 18 px, nome, contador discreto; seleção por fundo suave e filete lateral |
 | Nota | Linha plana de 70–88 px, título 14–15 px semibold, prévia e data 12–13 px; separador sutil, sem cartão individual elevado |
 | Botão Nova nota | Única ação primária de destaque no painel de notas; sólido, raio 6 px |
@@ -72,7 +72,7 @@ Tokens canônicos disponíveis em `assets/tokens/tokens.json` e `tokens.css`. Us
 
 ## Marca
 
-Assets em `assets/brand/`: ícone SVG, PNG transparente 512 px e wordmarks claro/escuro. A marca vetorial é uma recriação proposta do N dos mockups; os textos do wordmark usam fontes de sistema (não há fontes incluídas). Preferir SVG do ícone e nome em texto da própria interface para manter tipografia consistente.
+A identidade visual vigente é a **Proposta 2 — Notas empilhadas**, documentada em `docs/BRAND.md` e `starter-kit/BRAND.md` (com ativos de origem em `starter-kit/brand/` e `starter-kit/tauri-icons/`). Os ativos de runtime ficam em `src/assets/brand/` (`noteca-logo-light.svg`, `noteca-logo-dark.svg`, `noteca-icon.svg` e `noteca-icon-512.png`) e os ícones de empacotamento desktop Windows/Linux em `src-tauri/icons/`. O wordmark `noteca` é desenhado em curvas Bézier próprias, sem dependência de fontes instaladas, mantendo a paleta dos ativos de marca independente dos tokens da interface.
 
 ## Exemplos de conteúdo para desenvolvimento
 
