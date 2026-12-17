@@ -310,15 +310,26 @@ export async function flush() {
   await preferences;
 }
 
+let activeRun: Promise<void> = Promise.resolve();
+
 export async function run(work: () => Promise<void>) {
   if (get().busy) return;
   set({ busy: true, error: "" });
-  try {
-    await flush();
-    await work();
-  } catch (e) {
-    report(e);
-  } finally {
-    set({ busy: false });
-  }
+  const task = (async () => {
+    try {
+      await flush();
+      await work();
+    } catch (e) {
+      report(e);
+    } finally {
+      set({ busy: false });
+    }
+  })();
+  activeRun = task;
+  await task;
+}
+
+export async function closeAfterWork(close: () => Promise<void>) {
+  while (get().busy) await activeRun;
+  await run(close);
 }

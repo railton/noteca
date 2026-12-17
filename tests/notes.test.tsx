@@ -2,6 +2,7 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { it, expect, vi } from "vitest";
 import { NoteList, NoteRow } from "../src/features/notes/Notes";
 import {
+  closeAfterWork,
   edit,
   flush,
   openNote,
@@ -118,4 +119,28 @@ it("limita a lista, navega e acompanha a seleção em dez mil notas", () => {
   expect(screen.getByText("Registro 9999")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Notas anteriores" }));
   expect(screen.getByText("Registro 9800")).toBeTruthy();
+});
+
+it("aguarda operação em andamento antes de fechar a janela", async () => {
+  useWorkspace.setState({
+    current: note,
+    notes: [summary],
+    status: "saved",
+    blocked: false,
+    busy: false,
+  });
+  let finish!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const pending = run(() => gate);
+  expect(useWorkspace.getState().busy).toBe(true);
+  const destroy = vi.fn().mockResolvedValue(undefined);
+  const closing = closeAfterWork(destroy);
+  await Promise.resolve();
+  expect(destroy).not.toHaveBeenCalled();
+  finish();
+  await pending;
+  await closing;
+  expect(destroy).toHaveBeenCalledOnce();
 });

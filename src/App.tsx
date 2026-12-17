@@ -32,6 +32,7 @@ import { Search } from "./features/search/Search";
 import { imported } from "./features/editor/markdown";
 import { db, file } from "./repositories/local";
 import {
+  closeAfterWork,
   filterNotesForView,
   flush,
   openNote,
@@ -181,16 +182,25 @@ export function App() {
         if (!d.contains(e.target as Node)) d.removeAttribute("open");
       });
     document.addEventListener("click", outside);
+    let unlisten: (() => void) | undefined;
     if (isTauri()) {
       const w = getCurrentWindow();
+      let closing = false;
       w.onCloseRequested((e) => {
         e.preventDefault();
-        void run(async () => {
-          await w.destroy();
+        if (closing) return;
+        closing = true;
+        void closeAfterWork(() => w.destroy()).finally(() => {
+          closing = false;
         });
-      }).catch(report);
+      })
+        .then((fn) => {
+          unlisten = fn;
+        })
+        .catch(report);
     }
     return () => {
+      unlisten?.();
       media.onchange = null;
       window.onresize = null;
       document.removeEventListener("click", outside);
