@@ -5,6 +5,7 @@ mod database;
 #[cfg(target_os = "linux")]
 mod drops;
 mod images;
+mod logging;
 mod storage_info;
 mod tray;
 mod updater;
@@ -58,6 +59,39 @@ enum Request {
     CheckUpdate,
     InstallUpdate,
     OpenReleases,
+}
+
+impl Request {
+    /// Nome da operação para o registro de diagnóstico, sem os dados que ela carrega.
+    fn name(&self) -> &'static str {
+        match self {
+            Request::Db { .. } => "db",
+            Request::Import => "import",
+            Request::AutoBackup => "autoBackup",
+            Request::Export { .. } => "export",
+            Request::Backup => "backup",
+            Request::PartialBackup => "partialBackup",
+            Request::CheckBackup => "checkBackup",
+            Request::StorageInfo => "storageInfo",
+            Request::CleanUnusedImages => "cleanUnusedImages",
+            Request::TrayInfo => "trayInfo",
+            Request::HideToTray => "hideToTray",
+            Request::FrontendReady => "frontendReady",
+            Request::Quit => "quit",
+            Request::CancelQuit => "cancelQuit",
+            Request::OpenData => "openData",
+            Request::Preview => "preview",
+            Request::Restore => "restore",
+            Request::Cancel => "cancel",
+            Request::ClipboardImage => "clipboardImage",
+            Request::StoreImage { .. } => "storeImage",
+            #[cfg(target_os = "linux")]
+            Request::DroppedImage { .. } => "droppedImage",
+            Request::CheckUpdate => "checkUpdate",
+            Request::InstallUpdate => "installUpdate",
+            Request::OpenReleases => "openReleases",
+        }
+    }
 }
 
 #[cfg(any(target_os = "linux", test))]
@@ -341,14 +375,21 @@ async fn request(app: AppHandle, input: Request) -> std::result::Result<Value, S
     }
     tauri::async_runtime::spawn_blocking(move || {
         let storage: State<'_, Mutex<Storage>> = app.state();
-        dispatch(app.clone(), &storage, input).map_err(|e| e.to_string())
+        let name = input.name();
+        dispatch(app.clone(), &storage, input).map_err(|e| {
+            log::warn!("Operação {name} falhou: {}", logging::detail(&e));
+            e.to_string()
+        })
     })
     .await
     .map_err(|_| "Falha na operação local.".to_owned())?
 }
 
 fn main() {
-    let builder = tauri::Builder::default().manage(tray::TrayState::default());
+    logging::install_panic_hook();
+    let builder = tauri::Builder::default()
+        .plugin(logging::plugin())
+        .manage(tray::TrayState::default());
     #[cfg(target_os = "linux")]
     let builder = builder.manage(drops::Pending::default());
     builder
@@ -400,30 +441,38 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
-            let path = app.path().app_local_data_dir()?;
-            std::fs::create_dir_all(&path)?;
-            let mut db = Connection::open(path.join("noteca.sqlite3"))?;
-            database::init(&mut db)?;
-            #[cfg(target_os = "linux")]
-            if let Some(window) = app.get_webview_window("main") {
-                window.with_webview(|webview| {
-                    use webkit2gtk::{WebContextExt, WebViewExt};
-                    if let Some(context) = webview.inner().context() {
-                        context.set_spell_checking_enabled(true);
-                    }
-                })?;
-            }
-            let initial_prefs = database::load_preferences(&db);
-            app.manage(Mutex::new(Storage { db, pending: None }));
-            let args: Vec<String> = std::env::args().collect();
-            let start_hidden_arg = args.iter().any(|arg| arg == "--hidden");
-            let toggle_arg = args.iter().any(|arg| arg == "--toggle");
-            tray::init(app.handle(), &initial_prefs, start_hidden_arg, toggle_arg);
-            Ok(())
+            logging::started(&app.package_info().version.to_string());
+            setup(app).map_err(|e| {
+                log::error!("Falha ao iniciar: {e}");
+                e
+            })
         })
         .invoke_handler(tauri::generate_handler![request])
         .run(tauri::generate_context!())
         .expect("Falha ao iniciar a Noteca");
+}
+
+fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    let path = app.path().app_local_data_dir()?;
+    std::fs::create_dir_all(&path)?;
+    let mut db = Connection::open(path.join("noteca.sqlite3"))?;
+    database::init(&mut db)?;
+    #[cfg(target_os = "linux")]
+    if let Some(window) = app.get_webview_window("main") {
+        window.with_webview(|webview| {
+            use webkit2gtk::{WebContextExt, WebViewExt};
+            if let Some(context) = webview.inner().context() {
+                context.set_spell_checking_enabled(true);
+            }
+        })?;
+    }
+    let initial_prefs = database::load_preferences(&db);
+    app.manage(Mutex::new(Storage { db, pending: None }));
+    let args: Vec<String> = std::env::args().collect();
+    let start_hidden_arg = args.iter().any(|arg| arg == "--hidden");
+    let toggle_arg = args.iter().any(|arg| arg == "--toggle");
+    tray::init(app.handle(), &initial_prefs, start_hidden_arg, toggle_arg);
+    Ok(())
 }
 
 #[cfg(test)]

@@ -27,6 +27,15 @@
     <category>TextEditor</category>
   </categories>
   <releases>
+    <release version="0.2.1" date="2026-12-18">
+      <description>
+        <p>Atualização no Windows pelo mesmo tipo de instalador usado na instalação e registro de diagnóstico local.</p>
+        <ul>
+          <li>Instalações feitas pelo MSI passam a ser atualizadas pelo MSI, sem criar uma segunda cópia</li>
+          <li>Registro local em logs/noteca.log, sem conteúdo de notas e sem o nome de usuário nos caminhos</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-18">
       <description>
         <p>Novo visual nos temas claro e escuro, com painéis arredondados, seleção indicada pelo fundo da linha e fontes Inter e JetBrains Mono incluídas no aplicativo.</p>

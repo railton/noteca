@@ -39,15 +39,25 @@ def main() -> int:
             "url": f"{base_url}/{os.path.basename(linux_bin)}",
         }
 
-    win_bin = find_single(args.dir, "Noteca-*-x64-setup.exe")
-    if not win_bin:
-        win_bin = find_single(args.dir, "Noteca_*_x64-setup.exe")
-    if win_bin and os.path.isfile(win_bin + ".sig"):
-        sig = open(win_bin + ".sig", encoding="utf-8").read().strip()
-        platforms["windows-x86_64"] = {
-            "signature": sig,
-            "url": f"{base_url}/{os.path.basename(win_bin)}",
-        }
+    # O empacotador grava no executável o tipo de pacote (msi ou nsis), e o atualizador procura primeiro
+    # "windows-x86_64-<tipo>" e só depois "windows-x86_64". Cada instalação recebe o próprio formato:
+    # o MSI atualiza o MSI em Program Files, o .exe atualiza a instalação por usuário. A chave sem tipo
+    # aponta para o .exe e atende executáveis sem o tipo gravado.
+    windows = {
+        "nsis": find_single(args.dir, "Noteca-*-x64-setup.exe")
+        or find_single(args.dir, "Noteca_*_x64-setup.exe"),
+        "msi": find_single(args.dir, "Noteca-*-x64.msi")
+        or find_single(args.dir, "Noteca_*_x64_*.msi"),
+    }
+    for installer, path in windows.items():
+        if path and os.path.isfile(path + ".sig"):
+            sig = open(path + ".sig", encoding="utf-8").read().strip()
+            platforms[f"windows-x86_64-{installer}"] = {
+                "signature": sig,
+                "url": f"{base_url}/{os.path.basename(path)}",
+            }
+    if "windows-x86_64-nsis" in platforms:
+        platforms["windows-x86_64"] = dict(platforms["windows-x86_64-nsis"])
 
     if not platforms:
         print(

@@ -249,3 +249,32 @@ Executado em container offline (`--network none`, imagem `noteca-test-desktop`, 
 
 - Versão alinhada em 0.2.0 com `python3 scripts/version.py 0.2.0` (package.json, tauri.conf.json, Cargo.toml e Cargo.lock). Antes da tag, a branch `feat/redesign-v3` passou nos três jobs da CI (run `50331548891`: `linux`, `windows` com instalação real, capturas no WebView2 e MSI, e `windows-cross`).
 - Tag `v0.2.0` publicada a partir do commit de versão, após a CI desse commit. Pull request da branch para `main` aberto junto com a release.
+
+## 0.2.1 — atualização pelo MSI e registro de diagnóstico
+
+Relato de 2026-12-18: no Windows, "Baixar e atualizar" da 0.1.5 para a 0.2.0 fechava o app depois do download e a versão continuava 0.1.5. O usuário tinha instalado pelo MSI. Sem arquivo de log, a causa foi encontrada lendo o código do `tauri-plugin-updater` 2.14.1 e inspecionando os pacotes da 0.2.0:
+
+- o empacotador grava o tipo de pacote no executável (conferido: o `noteca.exe` do MSI traz `__TAURI_BUNDLE_TYPE_VAR_MSI`, o do NSIS traz `_NSS`);
+- o atualizador procura `windows-x86_64-msi` e, sem essa chave, usa `windows-x86_64`, que apontava para o `.exe`;
+- no Windows, o plugin abre o instalador e encerra o app (`std::process::exit`), por isso a janela some; o `.exe` em modo passivo instala por usuário, separado da instalação do MSI em `Program Files`. Numa segunda tentativa a atualização foi concluída pelo `.exe`, o que provavelmente deixou duas instalações na máquina.
+
+Mudanças:
+
+1. `scripts/generate-latest-json.py` gera `windows-x86_64-msi`, `windows-x86_64-nsis` e `windows-x86_64` (o `.exe`, para executáveis sem tipo). As instalações MSI da 0.1.x e da 0.2.0 já procuram a chave `-msi`, então passam a receber o MSI sem precisar de outra versão antes. Centralizar tudo no `.exe` foi descartado: obrigaria quem usa o MSI a manter duas instalações, e o próprio `.exe` falhou na máquina do relato.
+2. Registro local com `tauri-plugin-log` (`src-tauri/src/logging.rs`): `logs/noteca.log` na pasta de dados, 1 MB por arquivo e até três arquivos, horário local. Registra a abertura (versão, sistema e tipo de pacote), as etapas e falhas do atualizador (`updater.rs`; as mensagens de depuração do plugin, com caminho e argumentos do instalador, só durante uma instalação), as operações que falham (nome e erro técnico, `Request::name`), falhas de inicialização e pânicos. Erros de JSON só com categoria e posição; pânicos só com mensagens fixas. A pasta do usuário nos caminhos vira `%USERPROFILE%` (Windows) ou `~` (Linux), só no limite de pasta (`/home/maria` não altera `/home/mariana`). O botão "Abrir pasta de dados" já leva à pasta, então não foi preciso outro botão.
+3. `scripts/test-windows-install.ps1` confere no `noteca.log` a linha de abertura com `pacote nsis` e `pacote msi` depois de abrir cada instalação.
+4. Alerta de release para os `.md`: regra no `AGENTS.md`, no `CONTRIBUTING.md` e no fluxo de `docs/DISTRIBUTION.md`. Ao subir a versão, `scripts/version.py` lista em stderr as linhas que citam outra versão ou títulos "em preparação", fora das seções de histórico (`### X.Y.Z publicada` e títulos "Histórico"); a saída padrão continua só com a versão. Corrigidos os textos presos a versões passadas: "Produtividade na versão 0.1.3" no README, "Editor na 0.1.4" e "Organização e imagens na 0.1.5" na arquitetura, o exemplo e o tamanho da 0.2.0 no Flatpak, "A partir da versão 0.1.2" e "A 0.1.4 local não usa Authenticode" na distribuição.
+
+### Validação local
+
+- `./scripts/docker-build.sh check`: rustfmt, Clippy, Cargo Test 26/26 (cinco testes novos do registro, incluindo a troca da pasta do usuário), lint, typecheck, Vitest 100/100 e Playwright 30/30.
+- AppImage de teste (`build/test/v021`, 6,09 MB, 61 KB a mais que a 0.2.0) aberto em container com pasta de dados temporária: `logs/noteca.log` criado com a abertura (`pacote appimage`) e a verificação de atualização em três linhas, sem o manifesto. A instalação pelo MSI e pelo `.exe` só pode ser conferida no Windows: o teste de instalação da CI cobre o tipo de pacote gravado; a atualização de ponta a ponta fica para depois da publicação, a partir de uma 0.2.0 instalada por MSI.
+- `generate-latest-json.py` com arquivos de teste: gera as quatro chaves e omite a do MSI quando falta o `.msi.sig`.
+
+### Publicação da 0.2.1
+
+- Antes da tag, a branch `fix/atualizacao-msi-e-log` passou nos três jobs da CI (run `50390109814`). No job `windows`, o teste de instalação confirmou no `noteca.log` os pacotes `nsis` e `msi`.
+- Tag `v0.2.1` publicada a partir do commit de versão, após a CI desse commit. Pull request da branch para `main` aberto junto com a release.
+- Release publicada pela run `50394947790`: os cinco pacotes conferem com o `SHA256SUMS` (AppImage 6.093.304, DEB 5.816.940, RPM 5.823.294, EXE 6.312.754 e MSI 7.372.800 bytes). O `latest.json` traz `linux-x86_64`, `windows-x86_64-nsis`, `windows-x86_64-msi` e `windows-x86_64`, com as assinaturas iguais às dos `.sig`, e `releases/latest/download/latest.json` já serve a 0.2.1. Tamanhos do README atualizados (DEB e RPM ~5,8 MB, AppImage ~6,1 MB).
+- Desinstalação conferida no código do empacotador (`tauri-bundler` 2.11.1): o MSI remove só a pasta do programa; o desinstalador NSIS apaga `%LOCALAPPDATA%\app.noteca.desktop` apenas se a opção de apagar os dados for marcada (desmarcada por padrão). O texto da release orienta quem ficou com duas instalações.
+- A atualização de ponta a ponta de uma 0.2.0 instalada pelo MSI só pode ser conferida numa máquina Windows.

@@ -22,6 +22,7 @@
 - Não sobrescreva arquivos do usuário nem apague alterações existentes sem necessidade.
 - Crie testes relevantes, execute lint, testes e build conforme o projeto. Não declare verificação que não foi executada; informe limitações.
 - Atualize a documentação de execução, arquitetura e decisões tomadas.
+- **Alerta de release:** a cada nova versão, revise todos os `.md` (README, CONTRIBUTING, `docs/`, `flatpak/`) e não deixe informação antiga: títulos ou textos presos a uma versão passada ("na versão 0.1.3"), "em preparação" de versão já publicada, tamanhos, exemplos de comando e pendências que já mudaram. Prefira títulos sem número de versão; histórico fica só no Roadmap do README e em `docs/IMPLEMENTATION_PLAN.md`. O `scripts/version.py` lista as menções a outras versões ao subir a versão: confira cada uma.
 - Nunca cite Claude, Codex, Gemini ou nomes de modelos/assistentes de IA em mensagens de commit, trailers (`Co-authored-by`) ou histórico Git.
 
 ## Ordem sugerida

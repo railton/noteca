@@ -10,7 +10,8 @@ Este documento descreve a stack tecnológica, a organização de diretórios e a
 |---|---|---|
 | **Runtime Desktop & Backend** | Tauri 2, Rust (edição 2021) | Janela nativa, isolamento de segurança (CSP restrita), diálogos de arquivos, instância única e comandos IPC |
 | **Persistência Local** | `rusqlite` (`bundled`), SQLite 3 | Armazenamento local em modo `WAL`, `foreign_keys = ON`, busca textual `FTS5` sem acentos e migrações transacionais (`user_version`) |
-| **Atualizações** | `tauri-plugin-updater` (minisign + `rustls`) | Verificação criptográfica do manifesto `latest.json` no GitHub Releases e instalação assistida |
+| **Atualizações** | `tauri-plugin-updater` (minisign + `rustls`) | Verificação criptográfica do manifesto `latest.json` no GitHub Releases e instalação assistida, com o instalador do mesmo tipo da instalação (MSI ou `.exe`) |
+| **Diagnóstico** | `tauri-plugin-log` | Registro local `logs/noteca.log` na pasta de dados (1 MB por arquivo, até três), com eventos do app e do atualizador e sem conteúdo de notas (`src-tauri/src/logging.rs`) |
 | **Frontend & Estado** | React 19, TypeScript (`strict`), Vite 7, Zustand | Interface reativa em três painéis, gerenciamento de estado do workspace, fila serial de autossalvamento e internacionalização (`pt-BR` / `en`) |
 | **Estilo & Ícones** | CSS Modules, Design Tokens CSS, Lucide React | Temas claro/escuro/sistema com superfícies sólidas e componentes acessíveis por teclado |
 | **Editores & Markdown** | Tiptap 3, CodeMirror 6, `unified` / `remark-parse` / `remark-stringify` / `remark-gfm` | Edição visual e em código-fonte mantendo Markdown GFM como formato canônico único |
@@ -95,7 +96,7 @@ O `docker-bake.hcl` compartilha um estágio base (`Debian 12` + `Node 22` + `pnp
 - **`windows`**: realiza compilação cruzada `x86_64-pc-windows-msvc` com `cargo-xwin` + LLVM e empacota o instalador NSIS com ícone multi-resolução e `embedBootstrapper` do WebView2. Na CI de release, o runner Windows nativo também gera o `.msi` e assina os artefatos do auto-updater.
 
 
-## Produtividade e persistência na 0.1.3
+## Busca no editor, impressão e persistência
 
 A busca local opera nas posições do ProseMirror ou do CodeMirror. Os trechos contíguos de texto podem ter marcas diferentes. No Visual, cada substituição herda as marcas do primeiro caractere e o conjunto de mudanças entra em uma transação de histórico. O redimensionamento não recodifica a imagem. O título opcional de uma imagem Markdown armazena a largura como `"noteca-width=50%"`. Títulos desconhecidos permanecem no modo fonte.
 
@@ -105,7 +106,7 @@ A ordem dos projetos é uma preferência de IDs únicos. A importação selecion
 
 O temporizador de backup é local ao processo e aguarda o salvamento. Rust consulta o intervalo validado no SQLite e a hora de modificação das cópias no diretório privado de dados. Grava JSON em um arquivo temporário no mesmo diretório, sincroniza e publica sem sobrescrita. A rotação só ocorre após a nova gravação e considera arquivos regulares com o padrão reservado. Nenhum caminho de destino é fornecido pelo frontend.
 
-## Editor na 0.1.4
+## Editor Markdown, tabelas e colagem
 
 O modo Markdown carrega o CodeMirror com React.lazy de um arquivo local empacotado. A busca compartilha apenas o tipo da instância. Cada editor mantém em memória as posições de seleção e rolagem por nota e modo, com limite conjunto de 200 entradas. O histórico de posições não inclui texto nem vai para o backup.
 
@@ -113,7 +114,7 @@ O redimensionamento usa o recurso de colunas do [Tiptap Table](https://tiptap.de
 
 A colagem reconstrói uma lista restrita de elementos em DOM separado e testa a serialização antes de aceitar a transação. Não transfere estilos, scripts ou atributos de evento para o editor. Planilhas tabuladas retangulares com pelo menos duas linhas e duas colunas têm limite de 5 mil células para conversão automática. A alternativa é colar o texto. A integração não importa arquivos proprietários do Office.
 
-## Organização e imagens na 0.1.5
+## Arraste de notas e imagens locais
 
 O arraste individual usa o identificador da nota sob o ponteiro. O arraste de uma nota selecionada usa a seleção inteira. Cada mudança contém o projeto anterior e o novo, com valor nulo para representar a lixeira. O comando Rust valida a origem, exige uma linha afetada por nota e reverte a transação em caso de conflito. Desfazer inverte somente o último lote, sem regravar o corpo. O menu de movimentação individual continua disponível quando os painéis não cabem lado a lado.
 
