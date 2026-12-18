@@ -41,3 +41,32 @@ it("descarta cercas de código e réguas", () => {
     "const a = 1; · fim",
   );
 });
+
+it("preserva texto entre sinais de menor e maior que não é HTML", () => {
+  expect(snippetText("Use Vec<String> e Map<string, number> aqui")).toBe(
+    "Use Vec<String> e Map<string, number> aqui",
+  );
+  expect(snippetText("Compare a &lt;b e c&gt; d")).toBe("Compare a <b e c> d");
+  expect(snippetText("\\<div\\> literal")).toBe("<div> literal");
+});
+
+it("desembrulha autolinks e para comentários sem fecho no fim da linha", () => {
+  expect(
+    snippetText("veja <https://exemplo.com/docs> e <ana@exemplo.com>"),
+  ).toBe("veja https://exemplo.com/docs e ana@exemplo.com");
+  expect(snippetText("…texto <!-- cortado\nsegunda linha…")).toBe(
+    "…texto · segunda linha…",
+  );
+});
+
+it("só separa células em linhas de tabela", () => {
+  expect(snippetText("condição a || b é falsa")).toBe(
+    "condição a || b é falsa",
+  );
+  expect(snippetText("rode `cat a | grep erro` no terminal")).toBe(
+    "rode cat a | grep erro no terminal",
+  );
+  expect(
+    snippetText("[wiki](https://pt.wikipedia.org/wiki/Foo_(bar)) fim"),
+  ).toBe("wiki fim");
+});

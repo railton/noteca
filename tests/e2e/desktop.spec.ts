@@ -729,7 +729,8 @@ test("painéis com conteúdo, ferramentas e rodapé nos dois temas", async ({
               (el, min) =>
                 el.clientWidth >= min && el.scrollWidth <= el.clientWidth,
               // v3: barras recuadas dentro do painel do editor (moldura,
-              // borda e recuo interno); o painel em si mantém 480 px.
+              // borda e recuo interno); nas larguras medidas aqui o painel em
+              // si mantém 480 px.
               width < 720 ? width - 48 : 440,
             ),
           )

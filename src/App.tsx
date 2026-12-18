@@ -304,7 +304,9 @@ export function App() {
   const editorVisible =
     focus || width >= 720 || (!projectsVisible && !notesVisible);
   // Moldura v3: padding externo (2 × 8 px), vãos de 3 px e borda de 1 px em
-  // cada painel; o painel do editor mantém ao menos 480 px.
+  // cada painel. O editor mantém ao menos 480 px quando a lista de notas pode
+  // ceder espaço; entre 720 e 742 px a lista fica nos 240 px mínimos e o
+  // editor desce até 457 px.
   const chrome = projectsVisible ? 28 : 23;
   const pw = Math.min(prefs.projectsWidth, width - 788);
   const nw = Math.min(

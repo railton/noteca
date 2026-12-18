@@ -5,10 +5,16 @@
  * tolerar fragmentos incompletos. Preserva as reticências do FTS.
  */
 export function snippetText(snippet: string): string {
-  const lines = decode(snippet)
-    .replace(/<br\s*\/?>/gi, " ")
-    .replace(/<!--[\s\S]*?(-->|$)/g, " ")
-    .replace(/<\/?[a-z][^>]*>/gi, " ")
+  // As entidades só são decodificadas no fim, para que `&lt;b&gt;` escrito
+  // como texto não seja confundido com uma tag.
+  const lines = snippet
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<!--[^\n]*/g, " ")
+    .replace(
+      /<((?:https?|mailto):[^\s<>]+|[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+)>/gi,
+      "$1",
+    )
+    .replace(HTML_TAG, " ")
     .split(/\r?\n/);
   const out: string[] = [];
   for (const raw of lines) {
@@ -23,31 +29,47 @@ export function snippetText(snippet: string): string {
       .replace(/^#{1,6}\s+/, "")
       .replace(/^([-*+]|\d+[.)])\s+/, "")
       .replace(/^\[[ xX]\]\s+/, "");
-    if (line.includes("|")) {
+    if (isTableRow(line)) {
       const cells = line
         .replace(/\\\|/g, "\u0000")
         .replace(/^\|/, "")
         .replace(/\|$/, "")
-        .split("|")
+        .split(/(?<!\|)\|(?!\|)/)
         .map((cell) => cell.trim().replace(/\u0000/g, "|"))
         .filter(Boolean);
       line = cells.join(", ");
     }
-    line = inline(line).trim();
+    line = decode(inline(line)).trim();
     if (line) out.push(line);
   }
   return out.join(" · ");
 }
 
+// Só tags HTML reais; `Vec<String>` e `Map<string, number>` são texto.
+const HTML_TAG =
+  /(?<!\\)<\/?(?:a|abbr|b|br|code|del|details|div|em|i|img|ins|kbd|mark|p|pre|s|small|span|strong|sub|summary|sup|u)\b[^<>]*>/gi;
+
+// Linha de tabela: começa ou termina em `|`, ou separa células com ` | ` fora
+// de código. `a || b` e pipelines entre crases não são tabelas.
+function isTableRow(line: string): boolean {
+  if (/^\|(?!\|)|(?<!\|)\|$/.test(line)) return true;
+  return /(?<!\|)\s\|\s(?!\|)/.test(line.replace(/`[^`]*`/g, ""));
+}
+
+// Destino de link com até um nível de parênteses, como `Foo_(bar)`.
+const TARGET = String.raw`\((?:[^()\s]|\([^()\s]*\))*\)?`;
+const IMAGE = new RegExp(String.raw`!\[([^\]]*)\]` + TARGET, "g");
+const LINK = new RegExp(String.raw`\[([^\]]+)\]` + TARGET, "g");
+
 function inline(text: string): string {
   return text
-    .replace(/!\[([^\]]*)\]\([^)]*\)?/g, "$1")
-    .replace(/\[([^\]]+)\]\([^)]*\)?/g, "$1")
+    .replace(IMAGE, "$1")
+    .replace(LINK, "$1")
     .replace(/`+/g, "")
     .replace(/(\*\*|__|~~)/g, "")
     .replace(/(^|[\s(])[*_](?=\S)/g, "$1")
     .replace(/(\S)[*_](?=$|[\s).,;:!?])/g, "$1")
-    .replace(/\\([\\`*_{}[\]()#+\-.!|~>])/g, "$1")
+    .replace(/\\([\\`*_{}[\]()#+\-.!|~<>])/g, "$1")
     .replace(/\s{2,}/g, " ");
 }
 

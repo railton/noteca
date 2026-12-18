@@ -182,7 +182,7 @@
   margin: 0.1em 0;
 }
 .visual h2 {
-  font-size: calc(var(--nt-font-section-heading) / var(--nt-font-body) * 1em);
+  font-size: calc(var(--nt-font-section-heading-scale) * 1em);
   font-weight: 700;
   letter-spacing: -0.015em;
   margin-top: 0.8em;

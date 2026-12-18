@@ -28,6 +28,7 @@ public static class NotecaWin {
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
     [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hWnd, IntPtr hdc, uint flags);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     public static int[] WindowBounds(IntPtr hWnd) {
         GetWindowRect(hWnd, out RECT r);
@@ -93,24 +94,27 @@ function Save-NotecaCapture([IntPtr]$Hwnd, [string]$Name) {
     New-Item -ItemType Directory -Force -Path $previewDir | Out-Null
     $bounds = [NotecaWin]::WindowBounds($Hwnd)
     # Janela isolada (PW_RENDERFULLCONTENT inclui o conteúdo do WebView2).
-    $window = [System.Drawing.Bitmap]::new($bounds[2], $bounds[3])
-    $graphics = [System.Drawing.Graphics]::FromImage($window)
-    $hdc = $graphics.GetHdc()
-    $printed = [NotecaWin]::PrintWindow($Hwnd, $hdc, 2)
-    $graphics.ReleaseHdc($hdc)
-    $graphics.Dispose()
-    if ($printed) {
-        $window.Save((Join-Path $previewDir "$Name-janela.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+    if ($bounds[2] -gt 0 -and $bounds[3] -gt 0) {
+        $window = [System.Drawing.Bitmap]::new($bounds[2], $bounds[3])
+        try {
+            $graphics = [System.Drawing.Graphics]::FromImage($window)
+            try {
+                $hdc = $graphics.GetHdc()
+                try { $printed = [NotecaWin]::PrintWindow($Hwnd, $hdc, 2) } finally { $graphics.ReleaseHdc($hdc) }
+            } finally { $graphics.Dispose() }
+            if ($printed) {
+                $window.Save((Join-Path $previewDir "$Name-janela.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+            }
+        } finally { $window.Dispose() }
     }
-    $window.Dispose()
     # Tela inteira, como alternativa caso a captura da janela saia vazia.
     $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
     $desktop = [System.Drawing.Bitmap]::new($screen.Width, $screen.Height)
-    $graphics = [System.Drawing.Graphics]::FromImage($desktop)
-    $graphics.CopyFromScreen($screen.X, $screen.Y, 0, 0, $desktop.Size)
-    $graphics.Dispose()
-    $desktop.Save((Join-Path $previewDir "$Name-tela.png"), [System.Drawing.Imaging.ImageFormat]::Png)
-    $desktop.Dispose()
+    try {
+        $graphics = [System.Drawing.Graphics]::FromImage($desktop)
+        try { $graphics.CopyFromScreen($screen.X, $screen.Y, 0, 0, $desktop.Size) } finally { $graphics.Dispose() }
+        $desktop.Save((Join-Path $previewDir "$Name-tela.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+    } finally { $desktop.Dispose() }
     Write-Host "Captura ${Name}: janela $($bounds[2])x$($bounds[3]), tela $($screen.Width)x$($screen.Height)"
 }
 
@@ -125,24 +129,34 @@ function Save-NotecaPreviews([string]$Executable) {
     if (-not $python) { throw 'Python não encontrado para criar os dados de demonstração.' }
     $dataDir = Join-Path $env:LOCALAPPDATA 'app.noteca.desktop'
     foreach ($theme in 'light', 'dark') {
-        # Perfil descartável da VM: recomeça do zero a cada tema.
-        for ($try = 0; (Test-Path -LiteralPath $dataDir) -and $try -lt 10; $try++) {
-            Remove-Item -LiteralPath $dataDir -Recurse -Force -ErrorAction SilentlyContinue
-            if (Test-Path -LiteralPath $dataDir) { Start-Sleep -Seconds 1 }
-        }
-        if (Test-Path -LiteralPath $dataDir) { throw "Não foi possível limpar $dataDir." }
-        & $python.Source scripts/seed-preview-data.py (Join-Path $dataDir 'noteca.sqlite3') src-tauri/migrations $theme
-        if ($LASTEXITCODE -ne 0) { throw "Falha ao criar os dados de demonstração ($theme)." }
-        Test-NotecaWindow $Executable {
-            param($hwnd)
-            [void][NotecaWin]::SetForegroundWindow($hwnd)
-            Start-Sleep -Seconds 6
-            Save-NotecaCapture $hwnd "noteca-$theme"
-            if ($theme -eq 'light') {
-                [System.Windows.Forms.SendKeys]::SendWait('^,')
-                Start-Sleep -Seconds 2
-                Save-NotecaCapture $hwnd 'noteca-configuracoes'
+        try {
+            # Perfil descartável da VM: recomeça do zero a cada tema.
+            for ($try = 0; (Test-Path -LiteralPath $dataDir) -and $try -lt 10; $try++) {
+                Remove-Item -LiteralPath $dataDir -Recurse -Force -ErrorAction SilentlyContinue
+                if (Test-Path -LiteralPath $dataDir) { Start-Sleep -Seconds 1 }
             }
+            if (Test-Path -LiteralPath $dataDir) { throw "Não foi possível limpar $dataDir." }
+            & $python.Source scripts/seed-preview-data.py (Join-Path $dataDir 'noteca.sqlite3') src-tauri/migrations $theme
+            if ($LASTEXITCODE -ne 0) { throw "Falha ao criar os dados de demonstração ($theme)." }
+            Test-NotecaWindow $Executable {
+                param($hwnd)
+                [void][NotecaWin]::SetForegroundWindow($hwnd)
+                Start-Sleep -Seconds 6
+                Save-NotecaCapture $hwnd "noteca-$theme"
+                if ($theme -eq 'light') {
+                    # SendKeys vai para a janela em primeiro plano: sem a Noteca
+                    # na frente, a captura mostraria outra tela com o nome errado.
+                    if ([NotecaWin]::GetForegroundWindow() -eq $hwnd) {
+                        [System.Windows.Forms.SendKeys]::SendWait('^,')
+                        Start-Sleep -Seconds 2
+                        Save-NotecaCapture $hwnd 'noteca-configuracoes'
+                    } else {
+                        Write-Host '::warning::A Noteca não ficou em primeiro plano; captura das Configurações ignorada.'
+                    }
+                }
+            }
+        } catch {
+            Write-Host "::warning::Captura do tema $theme não gerada: $($_.Exception.Message)"
         }
     }
 }
@@ -175,6 +189,10 @@ try {
         Save-NotecaPreviews (Resolve-Path -LiteralPath $msiExecutable).Path
     } catch {
         Write-Host "::warning::Capturas do Windows não geradas: $($_.Exception.Message)"
+    } finally {
+        # O shell pwsh do Actions encerra o passo com $LASTEXITCODE; uma falha
+        # do semeador (comando nativo) não pode reprovar a instalação.
+        $global:LASTEXITCODE = 0
     }
 } finally {
     Invoke-Installer msiexec.exe "/x `"$base.msi`" /qn /norestart"

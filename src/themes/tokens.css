@@ -84,6 +84,9 @@
   --nt-font-line-height: 1.6;
   --nt-font-note-title: 16px;
   --nt-font-section-heading: 23px;
+  /* Mesma proporção (23/15) sem dividir comprimentos em calc(), que WebViews
+     mais antigos não suportam: o H2 acompanha o tamanho do texto da nota. */
+  --nt-font-section-heading-scale: 1.5333;
   --nt-header: 56px;
   --nt-projects: 240px;
   --nt-notes: 340px;
