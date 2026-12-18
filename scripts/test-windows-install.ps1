@@ -12,8 +12,6 @@ function Invoke-Installer([string]$File, [string]$Arguments) {
 }
 
 function Test-NotecaWindow([string]$Executable) {
-    $traceFile = Join-Path $env:RUNNER_TEMP ("noteca-trace-" + [guid]::NewGuid().ToString('N') + ".log")
-    $env:NOTECA_TRACE_FILE = $traceFile
     $app = Start-Process -FilePath $Executable -PassThru
     try {
         for ($i = 0; $i -lt 60; $i++) {
@@ -21,21 +19,19 @@ function Test-NotecaWindow([string]$Executable) {
             $app.Refresh()
             if ($app.HasExited) { throw 'O aplicativo encerrou durante a abertura.' }
             if ($app.MainWindowHandle -ne 0 -and $app.MainWindowTitle -like '*Noteca*') {
-                $closed = $app.CloseMainWindow()
-                $exited = $closed -and $app.WaitForExit(15000)
-                if (-not $exited) {
+                for ($attempt = 0; $attempt -lt 15; $attempt++) {
                     $app.Refresh()
-                    $trace = if (Test-Path $traceFile) { (Get-Content $traceFile -Raw).Trim() -replace '\r?\n', '; ' } else { '<vazio>' }
-                    throw "Falha ao fechar a janela (CloseMainWindow=$closed, MainWindowHandle=$($app.MainWindowHandle), Title='$($app.MainWindowTitle)', Responding=$($app.Responding), HasExited=$($app.HasExited), Trace='$trace')."
+                    if ($app.HasExited) { return }
+                    $closed = $app.CloseMainWindow()
+                    if ($closed -and $app.WaitForExit(1000)) { return }
                 }
-                return
+                $app.Refresh()
+                throw "Falha ao fechar a janela (MainWindowHandle=$($app.MainWindowHandle), Title='$($app.MainWindowTitle)', Responding=$($app.Responding), HasExited=$($app.HasExited))."
             }
         }
         throw 'A janela da Noteca não apareceu em 30 segundos.'
     } finally {
-        Remove-Item Env:NOTECA_TRACE_FILE -ErrorAction SilentlyContinue
         if (-not $app.HasExited) { $app.Kill() }
-        Remove-Item -LiteralPath $traceFile -Force -ErrorAction SilentlyContinue
     }
 }
 
