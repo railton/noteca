@@ -85,13 +85,13 @@
 }
 
 .actionRow button:global(.primary) {
-  border-color: var(--nt-accent);
-  background: var(--nt-accent);
-  color: var(--nt-accent-text);
+  border-color: transparent;
+  background: var(--nt-primary);
+  color: var(--nt-primary-text);
 }
 
 .actionRow button:global(.primary):hover {
-  background: var(--nt-accent-hover);
+  background: var(--nt-primary-hover);
 }
 
 .updateBox {

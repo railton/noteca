@@ -20,6 +20,9 @@ export const defaultFeatures: FeatureFlags = {
   history: true,
 };
 
+/** Tamanho padrão do texto das notas (v3: escala do editor dos mockups). */
+export const defaultFontSize = 18;
+
 const defaults: Prefs = {
   theme: "system",
   language: "system",

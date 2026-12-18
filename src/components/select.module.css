@@ -61,8 +61,8 @@
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--nt-radius-control);
-  font-size: 13px;
-  font-weight: 550;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--nt-text);
 }
 

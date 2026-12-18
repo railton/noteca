@@ -1,17 +1,16 @@
 .top {
   height: var(--nt-header);
-  padding: 0 20px;
+  padding: 0 14px 0 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
   flex: none;
-  border-bottom: 1px solid var(--nt-border);
-  background: var(--nt-panel);
+  background: var(--nt-background);
   z-index: 15;
 }
 .top img {
-  height: 40px;
+  height: 36px;
   width: auto;
   display: block;
   flex: none;
@@ -29,66 +28,97 @@
   font-weight: 600;
   color: var(--nt-selected-text);
   background: var(--nt-selected);
-  border: 1px solid var(--nt-accent);
   gap: 6px;
 }
 .updateBtn:hover {
-  color: var(--nt-accent-text);
-  background: var(--nt-accent);
+  background: var(--nt-selected-hover);
 }
 .updateBtn svg {
   width: 14px;
   height: 14px;
 }
+/* v3: três painéis sólidos, levemente arredondados, sobre o canvas neutro. */
 .shell {
   display: flex;
   flex: 1;
   min-height: 0;
+  gap: var(--nt-panel-gap);
+  padding: 0 var(--nt-window-padding) var(--nt-window-padding);
+}
+.shell section,
+.article {
+  border: var(--nt-border-width) solid var(--nt-border);
+  border-radius: var(--nt-radius-panel);
 }
 .shell section {
   overflow: auto;
-  background: var(--nt-panel);
+  background: var(--nt-sidebar);
   flex: none;
 }
-.shell .projects {
-  background: var(--nt-sidebar);
+.projects {
+  padding-block: var(--nt-space-8);
 }
 .projects > :global(.row) {
-  padding: 12px 12px 6px 18px;
+  padding: 12px 12px 6px 20px;
 }
 .projects > :global(.primary) {
-  margin: 10px 18px;
+  margin: 10px 20px;
 }
-.navGroup {
-  padding-top: 8px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--nt-border);
+.navGroup,
+.tagsGroup {
+  position: relative;
+  padding-block: 4px 8px;
+}
+.navGroup::after,
+.tagsGroup::before {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  height: 1px;
+  background: var(--nt-border);
+}
+.navGroup::after {
+  bottom: 0;
+}
+.navGroup + :global(.row) {
+  padding-top: 16px;
 }
 .tagsGroup {
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px solid var(--nt-border);
+}
+.tagsGroup::before {
+  top: 0;
 }
 .tagsGroup h2 {
-  padding: 10px 18px 6px;
+  padding: 10px 20px 6px;
 }
 .projects h2 {
   color: var(--nt-muted);
-  font-size: 12px;
+  font-size: 13px;
   letter-spacing: 0.065em;
   text-transform: uppercase;
   font-weight: 650;
 }
+.projects :global(.item) {
+  min-height: var(--nt-project-row-min);
+}
 .projects :global(.item) button:first-child {
-  padding-block: 9px;
+  padding-block: 8px;
   gap: 10px;
+  font-size: 15px;
+}
+/* v3: projeto/atalho ativo mantém o texto principal; só o fundo indica. */
+.projects :global(.item)[data-active="true"] {
+  color: var(--nt-text);
 }
 .projects :global(.item) small {
-  font-size: 12px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
-.projects :global(.item):not([data-active="true"]) svg {
-  color: var(--nt-muted);
+.projects :global(.item) svg {
+  color: var(--nt-text);
 }
 .noteHead h2 {
   display: flex;
@@ -114,27 +144,53 @@
   padding-left: 31px;
 }
 .noteHead {
-  padding: 14px 16px 16px;
+  padding: 16px 16px 14px 20px;
   position: sticky;
   top: 0;
   z-index: 1;
-  background: var(--nt-panel);
+  background: var(--nt-sidebar);
 }
 .noteHead > :last-child {
   margin-top: 12px;
 }
+.noteHead :global(.primary) {
+  font-size: 15px;
+}
+.noteHead > small {
+  font-size: 14px;
+}
 .noteHead button:first-child {
   margin-right: auto;
 }
+/* Lista plana: divisórias finas e neutras entre linhas, nunca cards. */
 .notes :global(.item) {
-  border-top: 1px solid var(--nt-border);
+  min-height: var(--nt-note-row-min);
+}
+.notes :global(.item) + :global(.item)::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 12px;
+  right: 12px;
+  height: 1px;
+  background: var(--nt-border);
+  pointer-events: none;
+}
+.notes :global(.item):is(:hover, [data-active="true"])::before,
+.notes
+  :global(.item):is(:hover, [data-active="true"])
+  + :global(.item)::before {
+  display: none;
 }
 .notes :global(.item) button:first-child {
   align-items: flex-start;
   gap: 10px;
+  padding-block: 12px;
 }
 .notes :global(.item) strong {
   margin-bottom: 2px;
+  font-size: var(--nt-font-note-title);
+  font-weight: 700;
 }
 .notes :global(.item)[data-active="true"] button:first-child > svg {
   color: var(--nt-selected-text);
@@ -149,10 +205,10 @@
 }
 .notes :global(.item) button:first-child svg {
   margin-top: 2px;
-  color: var(--nt-muted);
+  color: var(--nt-text);
 }
 .notes :global(.item) small:last-child {
-  font-size: 12px;
+  font-size: 13px;
   margin-top: 3px;
 }
 .article {
@@ -161,6 +217,7 @@
   display: flex;
   flex-direction: column;
   background: var(--nt-panel);
+  overflow: hidden;
 }
 .article > div {
   min-height: 0;
@@ -176,11 +233,6 @@
   background: var(--nt-panel);
   padding: 4px 16px;
   gap: 16px;
-}
-@media (max-width: 999px) {
-  .projects {
-    border-right: 1px solid var(--nt-border);
-  }
 }
 @media (max-width: 719px) {
   .top {

@@ -62,6 +62,7 @@ import {
   readNativeClipboardImage,
 } from "./image";
 import {
+  defaultFontSize,
   queueImage,
   processingImages,
   edit,
@@ -616,7 +617,7 @@ export function Editor({
       data-expanded={expanded}
       style={
         {
-          "--note-size": (prefs.fontSize ?? 15) + "px",
+          "--note-size": (prefs.fontSize ?? defaultFontSize) + "px",
           "--note-font": family,
         } as React.CSSProperties
       }

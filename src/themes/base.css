@@ -6,7 +6,9 @@ body {
   color: var(--nt-text);
   background: var(--nt-background);
   font: var(--nt-font-body)/1.45 var(--nt-font-ui);
+  font-weight: 450;
   overflow: hidden;
+  -webkit-font-smoothing: antialiased;
 }
 #root {
   height: 100vh;
@@ -63,10 +65,11 @@ summary {
 }
 button:hover,
 summary:hover {
-  background: var(--nt-surface);
+  background: var(--nt-hover);
 }
 button:disabled {
-  opacity: 0.5;
+  opacity: 0.55;
+  color: var(--nt-disabled-text);
   cursor: default;
 }
 button[aria-pressed="true"],
@@ -77,15 +80,24 @@ button[aria-selected="true"] {
 button.primary,
 button.destructive {
   padding: 8px 16px;
-  background: var(--nt-accent);
-  color: var(--nt-accent-text);
+  border: 1px solid transparent;
   font-weight: 600;
 }
+/* v3: a ação principal usa contraste neutro (preto no claro, cinza-claro no
+   escuro); o violeta fica restrito a seleção, foco, checkbox e marca. */
+button.primary {
+  background: var(--nt-primary);
+  color: var(--nt-primary-text);
+}
 button.primary:hover {
-  background: var(--nt-accent-hover);
+  background: var(--nt-primary-hover);
+}
+button.primary:active {
+  background: var(--nt-primary-active);
 }
 button.destructive {
   background: #ac2534;
+  color: #ffffff;
 }
 :focus-visible,
 .search:focus-within {
@@ -107,20 +119,24 @@ button.destructive {
   padding: 32px;
   font-size: 14px;
 }
+/* Seleção v3: somente fundo plano e texto; sem filete lateral. */
 .item {
   display: flex;
   align-items: center;
-  border-left: 3px solid transparent;
-  padding-right: 14px;
+  margin-inline: var(--nt-space-8);
+  padding-right: 12px;
+  border-radius: var(--nt-radius-selection);
   position: relative;
 }
 .item:hover {
-  background: var(--nt-surface);
+  background: var(--nt-hover);
 }
 .item[data-active="true"] {
   background: var(--nt-selected);
   color: var(--nt-selected-text);
-  border-left-color: var(--nt-accent);
+}
+.item[data-active="true"]:hover {
+  background: var(--nt-selected-hover);
 }
 .item button:first-child {
   flex: 1;
@@ -128,7 +144,7 @@ button.destructive {
   justify-content: flex-start;
   text-align: left;
   gap: 12px;
-  padding: 11px 0 11px 16px;
+  padding: 10px 0 10px 12px;
 }
 .item button:first-child:hover {
   background: none;
@@ -145,7 +161,7 @@ button.destructive {
   pointer-events: auto;
 }
 .item:has(button + button):is(:hover, :focus-within, [data-active="true"]) {
-  padding-right: 40px;
+  padding-right: 44px;
 }
 .item span,
 .item small,
@@ -168,8 +184,11 @@ button.destructive {
   color: inherit;
 }
 .divider {
-  width: 1px;
-  background: var(--nt-border);
+  width: var(--nt-panel-gap);
+  margin-inline: calc(-1 * var(--nt-panel-gap));
+  flex: none;
+  border-radius: var(--nt-radius-pill);
+  background: transparent;
   position: relative;
   touch-action: none;
   cursor: col-resize;
@@ -183,7 +202,7 @@ button.destructive {
 .divider:hover,
 .divider:focus-visible {
   background: var(--nt-focus);
-  box-shadow: 0 0 0 1px var(--nt-focus);
+  outline: none;
 }
 .search {
   width: min(55vw, 640px);
@@ -192,9 +211,9 @@ button.destructive {
   align-items: center;
   gap: 10px;
   border: 1px solid var(--nt-border);
-  border-radius: 6px;
+  border-radius: var(--nt-radius-pill);
   background: var(--nt-surface);
-  padding: 0 12px;
+  padding: 0 8px 0 14px;
   position: relative;
   color: var(--nt-muted);
 }
@@ -211,9 +230,10 @@ kbd {
   font-size: 11px;
   font-weight: 550;
   border: 1px solid var(--nt-border);
-  border-radius: 4px;
-  padding: 1px 6px;
+  border-radius: 5px;
+  padding: 1px 7px;
   background: var(--nt-panel);
+  color: var(--nt-text);
 }
 details {
   position: relative;
@@ -226,9 +246,9 @@ details {
   z-index: 10;
   width: 210px;
   border: 1px solid var(--nt-border);
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--nt-panel);
-  box-shadow: 0 5px 20px #0001;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 10%);
   color: var(--nt-text);
   max-height: 48vh;
   overflow: auto;
@@ -249,7 +269,7 @@ details {
   overflow-wrap: anywhere;
 }
 dialog {
-  border-radius: 8px;
+  border-radius: var(--nt-radius-panel);
   border: 1px solid var(--nt-border);
   background: var(--nt-panel);
   color: var(--nt-text);
@@ -290,7 +310,7 @@ dialog select {
   border: 1px solid var(--nt-border);
   background: var(--nt-surface);
   padding: 9px;
-  border-radius: 6px;
+  border-radius: var(--nt-radius-control);
   width: 100%;
 }
 dialog p {
@@ -323,7 +343,7 @@ dialog form .row {
 
 @media (hover: none), (max-width: 719px) {
   .item:has(button + button) {
-    padding-right: 40px;
+    padding-right: 44px;
   }
   .item button:last-child:not(:first-child) {
     opacity: 1;
