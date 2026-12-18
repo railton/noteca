@@ -146,7 +146,7 @@ As sete cópias automáticas mais recentes ficam na subpasta `backups` ao lado d
 
 ## Roadmap
 
-### 0.1.6 em desenvolvimento
+### 0.1.6 publicada
 
 - **Bandeja do sistema (tray) e atalho global:** opções em Configurações para minimizar, ocultar ao fechar (X) ou iniciar oculto na bandeja (`--hidden`), menu rápido *Mostrar / ocultar Noteca* e *Sair* (salvando alterações pendentes), gravador de atalho global personalizado no Windows/Linux X11, flag `--toggle` para sessões Wayland e link estável `~/.local/bin/noteca` + ação `Toggle` no lançador Linux.
 - Barra de notificação **Desfazer** reposicionada para o canto inferior direito (acima de *Salvo localmente*), com superfície elevada, pausa do temporizador ao passar o mouse/foco e suporte a `Ctrl+Z` fora do editor.
