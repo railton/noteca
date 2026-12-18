@@ -24,6 +24,15 @@ public static class NotecaWin {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr hWnd, StringBuilder sb, int max);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hWnd);
     [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+    [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+    [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hWnd, IntPtr hdc, uint flags);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    public static int[] WindowBounds(IntPtr hWnd) {
+        GetWindowRect(hWnd, out RECT r);
+        return new[] { r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top };
+    }
     public static IntPtr FindMainWindow(int targetPid) {
         IntPtr found = IntPtr.Zero;
         EnumWindows((h, _) => {
@@ -48,7 +57,7 @@ public static class NotecaWin {
 }
 '@
 
-function Test-NotecaWindow([string]$Executable) {
+function Test-NotecaWindow([string]$Executable, [scriptblock]$OnWindow) {
     $app = Start-Process -FilePath $Executable -PassThru
     try {
         for ($i = 0; $i -lt 60; $i++) {
@@ -57,6 +66,7 @@ function Test-NotecaWindow([string]$Executable) {
             if ($app.HasExited) { throw 'O aplicativo encerrou durante a abertura.' }
             $hwnd = [NotecaWin]::FindMainWindow($app.Id)
             if ($hwnd -ne [IntPtr]::Zero) {
+                if ($OnWindow) { & $OnWindow $hwnd }
                 for ($attempt = 0; $attempt -lt 15; $attempt++) {
                     $app.Refresh()
                     if ($app.HasExited) { return }
@@ -72,6 +82,68 @@ function Test-NotecaWindow([string]$Executable) {
         throw 'A janela da Noteca não apareceu em 30 segundos.'
     } finally {
         if (-not $app.HasExited) { $app.Kill() }
+    }
+}
+
+# Capturas da interface no WebView2 para conferência visual (artefato da CI).
+# São complementares: uma falha aqui gera aviso, sem reprovar a instalação.
+$previewDir = Join-Path $PWD 'build/windows-previews'
+
+function Save-NotecaCapture([IntPtr]$Hwnd, [string]$Name) {
+    New-Item -ItemType Directory -Force -Path $previewDir | Out-Null
+    $bounds = [NotecaWin]::WindowBounds($Hwnd)
+    # Janela isolada (PW_RENDERFULLCONTENT inclui o conteúdo do WebView2).
+    $window = [System.Drawing.Bitmap]::new($bounds[2], $bounds[3])
+    $graphics = [System.Drawing.Graphics]::FromImage($window)
+    $hdc = $graphics.GetHdc()
+    $printed = [NotecaWin]::PrintWindow($Hwnd, $hdc, 2)
+    $graphics.ReleaseHdc($hdc)
+    $graphics.Dispose()
+    if ($printed) {
+        $window.Save((Join-Path $previewDir "$Name-janela.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+    }
+    $window.Dispose()
+    # Tela inteira, como alternativa caso a captura da janela saia vazia.
+    $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $desktop = [System.Drawing.Bitmap]::new($screen.Width, $screen.Height)
+    $graphics = [System.Drawing.Graphics]::FromImage($desktop)
+    $graphics.CopyFromScreen($screen.X, $screen.Y, 0, 0, $desktop.Size)
+    $graphics.Dispose()
+    $desktop.Save((Join-Path $previewDir "$Name-tela.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+    $desktop.Dispose()
+    Write-Host "Captura ${Name}: janela $($bounds[2])x$($bounds[3]), tela $($screen.Width)x$($screen.Height)"
+}
+
+function Save-NotecaPreviews([string]$Executable) {
+    Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+    [void][NotecaWin]::SetProcessDPIAware()
+    # A tela padrão do runner é menor que a janela de 1440x900 da Noteca.
+    if (Get-Command Set-DisplayResolution -ErrorAction SilentlyContinue) {
+        try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "Resolução mantida: $($_.Exception.Message)" }
+    }
+    $python = Get-Command python -ErrorAction SilentlyContinue
+    if (-not $python) { throw 'Python não encontrado para criar os dados de demonstração.' }
+    $dataDir = Join-Path $env:LOCALAPPDATA 'app.noteca.desktop'
+    foreach ($theme in 'light', 'dark') {
+        # Perfil descartável da VM: recomeça do zero a cada tema.
+        for ($try = 0; (Test-Path -LiteralPath $dataDir) -and $try -lt 10; $try++) {
+            Remove-Item -LiteralPath $dataDir -Recurse -Force -ErrorAction SilentlyContinue
+            if (Test-Path -LiteralPath $dataDir) { Start-Sleep -Seconds 1 }
+        }
+        if (Test-Path -LiteralPath $dataDir) { throw "Não foi possível limpar $dataDir." }
+        & $python.Source scripts/seed-preview-data.py (Join-Path $dataDir 'noteca.sqlite3') src-tauri/migrations $theme
+        if ($LASTEXITCODE -ne 0) { throw "Falha ao criar os dados de demonstração ($theme)." }
+        Test-NotecaWindow $Executable {
+            param($hwnd)
+            [void][NotecaWin]::SetForegroundWindow($hwnd)
+            Start-Sleep -Seconds 6
+            Save-NotecaCapture $hwnd "noteca-$theme"
+            if ($theme -eq 'light') {
+                [System.Windows.Forms.SendKeys]::SendWait('^,')
+                Start-Sleep -Seconds 2
+                Save-NotecaCapture $hwnd 'noteca-configuracoes'
+            }
+        }
     }
 }
 
@@ -99,6 +171,11 @@ try {
     $msiExecutable = Join-Path $installDir 'noteca.exe'
     Write-Host "Executável instalado pelo MSI em $msiExecutable"
     Test-NotecaWindow (Resolve-Path -LiteralPath $msiExecutable).Path
+    try {
+        Save-NotecaPreviews (Resolve-Path -LiteralPath $msiExecutable).Path
+    } catch {
+        Write-Host "::warning::Capturas do Windows não geradas: $($_.Exception.Message)"
+    }
 } finally {
     Invoke-Installer msiexec.exe "/x `"$base.msi`" /qn /norestart"
 }
