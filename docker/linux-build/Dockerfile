@@ -20,7 +20,11 @@ RUN if ! test -f src-tauri/Cargo.lock; then cargo generate-lockfile --manifest-p
     && cargo fmt --manifest-path src-tauri/Cargo.toml --check \
     && cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings \
     && cargo test --locked --manifest-path src-tauri/Cargo.toml
-RUN pnpm test:e2e
+# A etapa sempre conclui para os relatórios (com rastros das falhas) serem
+# exportados; scripts/docker-build.sh check reprova depois pelo código salvo.
+ARG CI
+RUN status=0; pnpm test:e2e || status=$?; \
+    mkdir -p test-results && echo "$status" > test-results/e2e-exit-code
 
 FROM scratch AS reports
 COPY --from=checks /work/test-results/ /test-results/

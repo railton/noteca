@@ -28,9 +28,15 @@ target "windows" {
   output     = ["type=local,dest=build/windows"]
 }
 
+# Repassa o CI do GitHub Actions ao Playwright dentro do container.
+variable "CI" {
+  default = ""
+}
+
 target "check" {
   inherits = ["linux"]
   target   = "reports"
+  args     = { CI = CI }
   output   = ["type=local,dest=artifacts/check"]
 }
 

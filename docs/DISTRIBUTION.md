@@ -11,11 +11,13 @@ Na raiz do projeto, use Docker Engine com acesso ao daemon, BuildKit e Buildx re
 | `./scripts/docker-build-linux.sh` | AppImage, DEB e RPM em `build/linux/` |
 | `./scripts/docker-build-windows.sh` | Instalador NSIS com bootstrapper do WebView2 em `build/windows/` |
 | `./scripts/test-appimage.sh --from-linux` | Confere o AppImage do último build Linux completo |
-| `./scripts/docker-build.sh check` | SQLite, lint, Prettier, Vitest, build web com tipos, rustfmt, Clippy, Cargo Test e Playwright |
+| `./scripts/docker-build.sh check` | SQLite, lint, Prettier, Vitest, build web com tipos, rustfmt, Clippy, Cargo Test e Playwright. Relatórios em `artifacts/check/test-results/`, exportados também quando o Playwright falha |
 | `./scripts/docker-build.sh --print` | Inspeciona o plano de build sem compilar |
 | `sh tests/build-scripts.sh` | Testa scripts e integridade com arquivos temporários, usando Node, Python 3 e Buildx no host |
 
 O comando anterior `docker buildx bake` continua gerando Linux. Use Bake ou os scripts para fornecer o contexto compartilhado `noteca-base`. O Dockerfile da raiz prepara as ferramentas. Os Dockerfiles de plataforma geram os pacotes. O exportador local do Buildx grava os resultados como o usuário que executou o comando. Os dados da aplicação, a pasta .git e os binários de teste ficam fora do contexto.
+
+Com `CI` definido (GitHub Actions, ou `CI=true ./scripts/docker-build.sh check`), o Playwright repete uma vez o teste que falhar e guarda rastro (`trace.zip`, aberto com `pnpm exec playwright show-trace`), captura e contexto de cada tentativa que falhou. Um teste aprovado na repetição aparece como `flaky` e não reprova o job. Sem `CI`, nada é repetido nem gravado. No container, a etapa do E2E sempre conclui para exportar os relatórios; o script lê `e2e-exit-code` e retorna erro se o Playwright falhou. Na CI, os relatórios ficam nos artefatos `telas-Linux` e `telas-Windows`, enviados mesmo quando o job falha.
 
 Cada saída de distribuição inclui `SHA256SUMS`. Para conferir, execute `sha256sum -c SHA256SUMS` dentro da respectiva pasta. Os hashes verificam integridade e não constituem assinatura digital. Pacotes com o mesmo nome são substituídos em novos builds. Arquivos de outras versões podem permanecer na pasta. O script de teste usa o nome registrado no manifesto do build atual.
 

@@ -16,6 +16,7 @@ jobs:
       - name: Verificar no container
         run: ./scripts/docker-build.sh check
       - uses: actions/upload-artifact@v7
+        if: always()
         with:
           name: telas-Linux
           path: artifacts/check/test-results/

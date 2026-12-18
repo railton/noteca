@@ -12,6 +12,23 @@ if ! docker buildx version >/dev/null 2>&1; then
     echo "Instale Docker com o plugin Buildx." >&2
     exit 1
 fi
+if [ "$target" = check ]; then
+    for arg in "$@"; do
+        case "$arg" in
+            --print|--print=true|--list|--list=*) exec docker buildx bake check "$@" ;;
+        esac
+    done
+    # O container conclui mesmo com falha no Playwright para exportar os
+    # relatórios; o resultado real fica em e2e-exit-code.
+    rm -f artifacts/check/test-results/e2e-exit-code
+    docker buildx bake check "$@"
+    status=$(cat artifacts/check/test-results/e2e-exit-code 2>/dev/null || echo 1)
+    if [ "$status" != 0 ]; then
+        echo "Playwright falhou (código $status); relatórios em artifacts/check/test-results/" >&2
+        exit 1
+    fi
+    exit 0
+fi
 if [ "$target" != all ]; then
     exec docker buildx bake "$target" "$@"
 fi
