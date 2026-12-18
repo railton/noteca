@@ -37,15 +37,33 @@ pub fn can_auto_install() -> bool {
     cfg!(target_os = "windows") || std::env::var_os("APPIMAGE").is_some()
 }
 
+/// Registra a falha no log e devolve a mensagem para a interface.
+fn failure(message: String) -> String {
+    log::error!("{message}");
+    message
+}
+
 pub async fn check(app: &AppHandle) -> std::result::Result<Value, String> {
     let current_version = app.package_info().version.to_string();
+    log::info!(
+        "Verificando atualizações (versão {current_version}, pacote {})",
+        crate::logging::bundle_name()
+    );
     let updater = app
         .updater()
-        .map_err(|e| format!("Não foi possível inicializar o atualizador: {e}"))?;
+        .map_err(|e| failure(format!("Não foi possível inicializar o atualizador: {e}")))?;
     let maybe = updater
         .check()
         .await
-        .map_err(|e| format!("Não foi possível verificar atualizações: {e}"))?;
+        .map_err(|e| failure(format!("Não foi possível verificar atualizações: {e}")))?;
+    match &maybe {
+        Some(update) => log::info!(
+            "Atualização {} disponível em {}",
+            update.version,
+            update.download_url
+        ),
+        None => log::info!("Nenhuma atualização disponível"),
+    }
 
     let info = match maybe {
         Some(update) => UpdateInfo {
@@ -72,22 +90,29 @@ pub async fn check(app: &AppHandle) -> std::result::Result<Value, String> {
 
 pub async fn install(app: &AppHandle) -> std::result::Result<Value, String> {
     if !can_auto_install() {
-        return Err(
+        return Err(failure(
             "Atualização direta indisponível neste tipo de pacote. Baixe a nova versão pela página de releases."
                 .to_owned(),
-        );
+        ));
     }
 
+    crate::logging::record_update_details();
     let updater = app
         .updater()
-        .map_err(|e| format!("Não foi possível inicializar o atualizador: {e}"))?;
+        .map_err(|e| failure(format!("Não foi possível inicializar o atualizador: {e}")))?;
     let Some(update) = updater
         .check()
         .await
-        .map_err(|e| format!("Não foi possível verificar atualizações: {e}"))?
+        .map_err(|e| failure(format!("Não foi possível verificar atualizações: {e}")))?
     else {
+        log::info!("Nenhuma atualização disponível para instalar");
         return Ok(json!({ "installed": false }));
     };
+    log::info!(
+        "Baixando a atualização {} de {}",
+        update.version,
+        update.download_url
+    );
 
     let downloaded = Arc::new(AtomicU64::new(0));
     let app_chunk = app.clone();
@@ -112,6 +137,8 @@ pub async fn install(app: &AppHandle) -> std::result::Result<Value, String> {
             },
             move || {
                 let total_so_far = downloaded_finish.load(Ordering::Relaxed);
+                // No Windows, o atualizador abre o instalador e encerra o app logo depois desta etapa.
+                log::info!("Download concluído ({total_so_far} bytes); iniciando a instalação");
                 let _ = app_finish.emit(
                     PROGRESS_EVENT,
                     UpdateProgress {
@@ -123,8 +150,9 @@ pub async fn install(app: &AppHandle) -> std::result::Result<Value, String> {
             },
         )
         .await
-        .map_err(|e| format!("Falha ao baixar ou instalar a atualização: {e}"))?;
+        .map_err(|e| failure(format!("Falha ao baixar ou instalar a atualização: {e}")))?;
 
+    log::info!("Atualização instalada; reiniciando");
     app.restart();
 }
 
@@ -142,7 +170,7 @@ pub fn open_releases() -> std::result::Result<Value, String> {
         .arg(RELEASES_URL)
         .spawn();
 
-    status.map_err(|e| format!("Não foi possível abrir o navegador: {e}"))?;
+    status.map_err(|e| failure(format!("Não foi possível abrir o navegador: {e}")))?;
     Ok(json!(true))
 }
 

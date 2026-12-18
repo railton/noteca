@@ -86,6 +86,22 @@ function Test-NotecaWindow([string]$Executable, [scriptblock]$OnWindow) {
     }
 }
 
+# O app grava o registro de diagnóstico na pasta de dados; a linha de abertura
+# informa o tipo de pacote que o empacotador gravou no executável. É esse tipo
+# que faz o atualizador escolher o instalador certo (MSI ou .exe).
+$logFile = Join-Path $env:LOCALAPPDATA 'app.noteca.desktop\logs\noteca.log'
+
+function Assert-NotecaLog([string]$Bundle) {
+    if (-not (Test-Path -LiteralPath $logFile)) { throw "O registro $logFile não foi criado." }
+    $expected = "Noteca $version iniciada (sistema windows x86_64, pacote $Bundle)"
+    $content = Get-Content -LiteralPath $logFile -Raw -Encoding utf8
+    if (-not $content.Contains($expected)) {
+        throw "O registro não contém '$expected'. Conteúdo:`n$content"
+    }
+    Write-Host "Registro confirma o pacote $Bundle"
+    Remove-Item -LiteralPath $logFile -Force
+}
+
 # Capturas da interface no WebView2 para conferência visual (artefato da CI).
 # São complementares: uma falha aqui gera aviso, sem reprovar a instalação.
 $previewDir = Join-Path $PWD 'build/windows-previews'
@@ -176,6 +192,7 @@ Write-Host 'Testando NSIS'
 Invoke-Installer "$base-setup.exe" "/S /D=$nsisDir"
 try {
     Test-NotecaWindow "$nsisDir/noteca.exe"
+    Assert-NotecaLog 'nsis'
 } finally {
     Invoke-Installer "$nsisDir/uninstall.exe" '/S'
 }
@@ -190,6 +207,7 @@ try {
     $msiExecutable = Join-Path $installDir 'noteca.exe'
     Write-Host "Executável instalado pelo MSI em $msiExecutable"
     Test-NotecaWindow (Resolve-Path -LiteralPath $msiExecutable).Path
+    Assert-NotecaLog 'msi'
     try {
         Save-NotecaPreviews (Resolve-Path -LiteralPath $msiExecutable).Path
     } catch {

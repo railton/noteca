@@ -117,11 +117,11 @@ Cada release acompanha o arquivo `SHA256SUMS` para verificação de integridade 
 
 ---
 
-## Produtividade na versão 0.1.3
+## Recursos de edição e organização
 
 - **Localizar e substituir** funciona no Visual e no Markdown. Busca texto literal sem distinguir maiúsculas. No Visual, considera apenas o texto de cada bloco ou célula. No Markdown, a busca inclui a sintaxe do documento. Use Desfazer para reverter uma substituição.
 - **Menu contextual** no Visual com o botão direito. Em tabelas, permite inserir e excluir linhas e colunas. A primeira linha é o cabeçalho. Para acessar o menu do sistema, use Shift com o clique direito quando o WebView permitir.
-- **Imagens** podem ser selecionadas para definir largura de 25%, 50%, 75%, 100% ou original. A partir da 0.1.5, novas colagens usam arquivos locais e referências relativas.
+- **Imagens** podem ser selecionadas para definir largura de 25%, 50%, 75%, 100% ou original. As imagens coladas são guardadas como arquivos locais, com referências relativas na nota.
 - **Configurações** permitem escolher a família da fonte do Visual, definir o tamanho entre 12 e 24 px e ativar a ortografia do sistema no Visual. A disponibilidade das correções depende do WebView e dos dicionários instalados.
 - **PDF** pelo botão da impressora ou Ctrl+P. Escolha a saída PDF no diálogo do sistema. Se o Visual não representar o documento, a impressão preserva a fonte Markdown.
 - **Importar Markdown** aceita vários arquivos `.md` UTF-8 na mesma seleção. O lote cria novas notas no projeto e é revertido por inteiro em caso de erro. A opção **Duplicar nota** copia o título e o conteúdo para uma nova nota editável.
@@ -132,6 +132,7 @@ Cada release acompanha o arquivo `SHA256SUMS` para verificação de integridade 
 - **Onde ficam seus dados:** tudo é armazenado localmente no arquivo `noteca.sqlite3`:
   - **Linux:** `~/.local/share/app.noteca.desktop/noteca.sqlite3`
   - **Windows:** `%LOCALAPPDATA%\app.noteca.desktop\noteca.sqlite3`
+- **Registro de diagnóstico:** a subpasta `logs` da mesma pasta guarda o `noteca.log`, com eventos do aplicativo e do atualizador, sem conteúdo de notas. Ele não é enviado a lugar nenhum. Em caso de problema, abra **Configurações → Abrir pasta de dados** e anexe o arquivo ao relato, se quiser.
 - **Zero coleta de dados:** nenhum conteúdo de notas, nomes de projetos ou métricas de uso é enviado para servidores externos. A única requisição de rede opcional é a leitura anônima do manifesto assinado `latest.json` no GitHub Releases para avisar sobre novas versões — opção que pode ser desativada em **Configurações → Atualizações**.
 
 ### Backup automático opcional
@@ -145,6 +146,11 @@ As sete cópias automáticas mais recentes ficam na subpasta `backups` ao lado d
 ---
 
 ## Roadmap
+
+### 0.2.1 em preparação
+
+- **Atualização pelo MSI no Windows:** quem instalou pelo `.msi` passa a receber a atualização em MSI, na mesma instalação. Até a 0.2.0, o atualizador baixava o instalador `.exe` também para essas instalações, o que criava uma segunda cópia ou falhava.
+- **Registro de diagnóstico local** (`logs/noteca.log` na pasta de dados), sem conteúdo de notas, para facilitar o suporte.
 
 ### 0.2.0 publicada
 

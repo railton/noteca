@@ -10,7 +10,8 @@ Este documento descreve a stack tecnológica, a organização de diretórios e a
 |---|---|---|
 | **Runtime Desktop & Backend** | Tauri 2, Rust (edição 2021) | Janela nativa, isolamento de segurança (CSP restrita), diálogos de arquivos, instância única e comandos IPC |
 | **Persistência Local** | `rusqlite` (`bundled`), SQLite 3 | Armazenamento local em modo `WAL`, `foreign_keys = ON`, busca textual `FTS5` sem acentos e migrações transacionais (`user_version`) |
-| **Atualizações** | `tauri-plugin-updater` (minisign + `rustls`) | Verificação criptográfica do manifesto `latest.json` no GitHub Releases e instalação assistida |
+| **Atualizações** | `tauri-plugin-updater` (minisign + `rustls`) | Verificação criptográfica do manifesto `latest.json` no GitHub Releases e instalação assistida, com o instalador do mesmo tipo da instalação (MSI ou `.exe`) |
+| **Diagnóstico** | `tauri-plugin-log` | Registro local `logs/noteca.log` na pasta de dados (1 MB por arquivo, até três), com eventos do app e do atualizador e sem conteúdo de notas (`src-tauri/src/logging.rs`) |
 | **Frontend & Estado** | React 19, TypeScript (`strict`), Vite 7, Zustand | Interface reativa em três painéis, gerenciamento de estado do workspace, fila serial de autossalvamento e internacionalização (`pt-BR` / `en`) |
 | **Estilo & Ícones** | CSS Modules, Design Tokens CSS, Lucide React | Temas claro/escuro/sistema com superfícies sólidas e componentes acessíveis por teclado |
 | **Editores & Markdown** | Tiptap 3, CodeMirror 6, `unified` / `remark-parse` / `remark-stringify` / `remark-gfm` | Edição visual e em código-fonte mantendo Markdown GFM como formato canônico único |
@@ -95,7 +96,7 @@ O `docker-bake.hcl` compartilha um estágio base (`Debian 12` + `Node 22` + `pnp
 - **`windows`**: realiza compilação cruzada `x86_64-pc-windows-msvc` com `cargo-xwin` + LLVM e empacota o instalador NSIS com ícone multi-resolução e `embedBootstrapper` do WebView2. Na CI de release, o runner Windows nativo também gera o `.msi` e assina os artefatos do auto-updater.
 
 
-## Produtividade e persistência na 0.1.3
+## Busca no editor, impressão e persistência
 
 A busca local opera nas posições do ProseMirror ou do CodeMirror. Os trechos contíguos de texto podem ter marcas diferentes. No Visual, cada substituição herda as marcas do primeiro caractere e o conjunto de mudanças entra em uma transação de histórico. O redimensionamento não recodifica a imagem. O título opcional de uma imagem Markdown armazena a largura como `"noteca-width=50%"`. Títulos desconhecidos permanecem no modo fonte.
 

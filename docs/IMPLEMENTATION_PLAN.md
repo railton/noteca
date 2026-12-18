@@ -249,3 +249,23 @@ Executado em container offline (`--network none`, imagem `noteca-test-desktop`, 
 
 - Versão alinhada em 0.2.0 com `python3 scripts/version.py 0.2.0` (package.json, tauri.conf.json, Cargo.toml e Cargo.lock). Antes da tag, a branch `feat/redesign-v3` passou nos três jobs da CI (run `50331548891`: `linux`, `windows` com instalação real, capturas no WebView2 e MSI, e `windows-cross`).
 - Tag `v0.2.0` publicada a partir do commit de versão, após a CI desse commit. Pull request da branch para `main` aberto junto com a release.
+
+## 0.2.1 — atualização pelo MSI e registro de diagnóstico
+
+Relato de 2026-12-18: no Windows, "Baixar e atualizar" da 0.1.5 para a 0.2.0 fechava o app depois do download e a versão continuava 0.1.5. O usuário tinha instalado pelo MSI. Sem arquivo de log, a causa foi encontrada lendo o código do `tauri-plugin-updater` 2.14.1 e inspecionando os pacotes da 0.2.0:
+
+- o empacotador grava o tipo de pacote no executável (conferido: o `noteca.exe` do MSI traz `__TAURI_BUNDLE_TYPE_VAR_MSI`, o do NSIS traz `_NSS`);
+- o atualizador procura `windows-x86_64-msi` e, sem essa chave, usa `windows-x86_64`, que apontava para o `.exe`;
+- no Windows, o plugin abre o instalador e encerra o app (`std::process::exit`), por isso a janela some; o `.exe` em modo passivo instala por usuário, separado da instalação do MSI em `Program Files`. Numa segunda tentativa a atualização foi concluída pelo `.exe`, o que provavelmente deixou duas instalações na máquina.
+
+Mudanças:
+
+1. `scripts/generate-latest-json.py` gera `windows-x86_64-msi`, `windows-x86_64-nsis` e `windows-x86_64` (o `.exe`, para executáveis sem tipo). As instalações MSI da 0.1.x e da 0.2.0 já procuram a chave `-msi`, então passam a receber o MSI sem precisar de outra versão antes. Centralizar tudo no `.exe` foi descartado: obrigaria quem usa o MSI a manter duas instalações, e o próprio `.exe` falhou na máquina do relato.
+2. Registro local com `tauri-plugin-log` (`src-tauri/src/logging.rs`): `logs/noteca.log` na pasta de dados, 1 MB por arquivo e até três arquivos, horário local. Registra a abertura (versão, sistema e tipo de pacote), as etapas e falhas do atualizador (`updater.rs`; as mensagens de depuração do plugin, com caminho e argumentos do instalador, só durante uma instalação), as operações que falham (nome e erro técnico, `Request::name`), falhas de inicialização e pânicos. Erros de JSON só com categoria e posição; pânicos só com mensagens fixas. O botão "Abrir pasta de dados" já leva à pasta, então não foi preciso outro botão.
+3. `scripts/test-windows-install.ps1` confere no `noteca.log` a linha de abertura com `pacote nsis` e `pacote msi` depois de abrir cada instalação.
+
+### Validação local
+
+- `./scripts/docker-build.sh check`: rustfmt, Clippy, Cargo Test 24/24 (três testes novos do registro), lint, typecheck, Vitest 100/100 e Playwright 30/30.
+- AppImage de teste (`build/test/v021`, 6,09 MB, 61 KB a mais que a 0.2.0) aberto em container com pasta de dados temporária: `logs/noteca.log` criado com a abertura (`pacote appimage`) e a verificação de atualização em três linhas, sem o manifesto. A instalação pelo MSI e pelo `.exe` só pode ser conferida no Windows: o teste de instalação da CI cobre o tipo de pacote gravado; a atualização de ponta a ponta fica para depois da publicação, a partir de uma 0.2.0 instalada por MSI.
+- `generate-latest-json.py` com arquivos de teste: gera as quatro chaves e omite a do MSI quando falta o `.msi.sig`.
