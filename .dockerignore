@@ -8,6 +8,8 @@
 !eslint.config.js
 !src/
 !src/**
+!public/
+!public/**
 !src-tauri/
 !src-tauri/Cargo.toml
 !src-tauri/Cargo.lock

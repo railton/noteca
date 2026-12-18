@@ -4,6 +4,7 @@ import { Dialog } from "../../components/Dialog";
 import { Select } from "../../components/Select";
 import { file, type Problem, type StorageInfo } from "../../repositories/local";
 import {
+  defaultFontSize,
   flush,
   prefer,
   run,
@@ -385,7 +386,7 @@ export function Settings({ close }: { close: () => void }) {
             />
             <Select
               label={t.fontSize}
-              value={prefs.fontSize ?? 15}
+              value={prefs.fontSize ?? defaultFontSize}
               options={Array.from({ length: 13 }, (_, i) => ({
                 value: 12 + i,
                 label: `${12 + i} px`,

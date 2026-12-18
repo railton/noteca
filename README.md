@@ -55,7 +55,7 @@ O **Noteca** é um caderno digital desktop para quem quer escrever e organizar n
 ### Por que o Noteca?
 
 - **Local-first de verdade:** funciona integralmente offline após instalado. Sem login, sem telemetria e sem bloqueio de formato — suas notas continuam sendo Markdown padrão exportável a qualquer momento.
-- **Leve e instantâneo (~4 MB):** construído sobre **Rust + Tauri 2**, reutiliza o motor web nativo do sistema operacional em vez de embutir centenas de megabytes do Chromium/Electron.
+- **Leve e instantâneo (~6 MB):** construído sobre **Rust + Tauri 2**, reutiliza o motor web nativo do sistema operacional em vez de embutir centenas de megabytes do Chromium/Electron.
 - **Complexidade sob seu controle:** recursos avançados como *Favoritos*, *Tags*, *Recentes*, *Arquivo*, *Lixeira* e *Histórico de versões* podem ser desativados individualmente nas Configurações, deixando a interface tão enxuta quanto você preferir.
 
 ---
@@ -87,10 +87,10 @@ Baixe o pacote correspondente ao seu sistema na página de [**Releases**](https:
 
 | Plataforma | Formato | Tamanho aprox. | Observações |
 |---|---|---|---|
-| **Windows 10 / 11 (x64)** | `.exe` (NSIS) / `.msi` | ~4,8 MB | Usa o WebView2 nativo do sistema (baixa automaticamente na instalação caso ausente). |
-| **Ubuntu / Debian (x64)** | `.deb` | ~3,9 MB | Instala dependências (`libwebkit2gtk-4.1-0`, `libgtk-3-0`) e atalho automaticamente. |
-| **Fedora / RHEL / openSUSE (x64)** | `.rpm` | ~3,9 MB | Integração nativa via `dnf` / `zypper` com bibliotecas do sistema. |
-| **Linux universal (x64)** | `.AppImage` | ~4,3 MB | Portátil; verifica dependências de WebKitGTK no `AppRun` antes de iniciar. |
+| **Windows 10 / 11 (x64)** | `.exe` (NSIS) / `.msi` | ~6,3 MB (`.exe`); o `.msi` tem cerca de 1 MB a mais | Usa o WebView2 nativo do sistema (baixa automaticamente na instalação caso ausente). |
+| **Ubuntu / Debian (x64)** | `.deb` | ~5,7 MB | Instala dependências (`libwebkit2gtk-4.1-0`, `libgtk-3-0`) e atalho automaticamente. |
+| **Fedora / RHEL / openSUSE (x64)** | `.rpm` | ~5,7 MB | Integração nativa via `dnf` / `zypper` com bibliotecas do sistema. |
+| **Linux universal (x64)** | `.AppImage` | ~6,0 MB | Portátil; verifica dependências de WebKitGTK no `AppRun` antes de iniciar. |
 | **Linux Flatpak** | Manifesto Flatpak | — | Construção isolada sem permissão de rede em [`flatpak/`](flatpak/README.md). |
 
 Cada release acompanha o arquivo `SHA256SUMS` para verificação de integridade (`sha256sum -c SHA256SUMS`).
@@ -145,6 +145,15 @@ As sete cópias automáticas mais recentes ficam na subpasta `backups` ao lado d
 ---
 
 ## Roadmap
+
+### 0.2.0 publicada
+
+- **Novo visual nos temas claro e escuro:** painéis com cantos arredondados sobre o fundo da janela, seleção indicada só pelo fundo da linha, botão principal e modo ativo Visual/Markdown em cor neutra e violeta reservado para seleção, foco e caixas de marcação. Os dois temas têm a mesma estrutura.
+- **Fontes incluídas no aplicativo:** Inter na interface e JetBrains Mono no Markdown e nos blocos de código, com a mesma aparência no Windows e no Linux, sem depender das fontes instaladas. As licenças (SIL OFL 1.1) estão em [`public/licenses/`](public/licenses/) e vão embutidas no aplicativo.
+- O texto das notas passa a usar **18 px** por padrão. Quem já escolheu um tamanho em Configurações mantém a escolha.
+- A **busca** mostra o trecho encontrado como texto corrido, sem a marcação Markdown (`**`, `#`, `|`, `- [ ]`). As células de tabela aparecem separadas por vírgula.
+- Em janelas médias, o **título da nota** continua na linha dos ícones do editor e diminui junto com o painel. Ele só passa para a linha de cima em painéis estreitos.
+- A prévia exibida ao **arrastar uma nota** mantém o fundo da linha e fica legível nos dois temas.
 
 ### 0.1.6 publicada
 

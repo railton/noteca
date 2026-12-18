@@ -4,6 +4,7 @@ import type { Hit, NoteSummary } from "../../types";
 import { db } from "../../repositories/local";
 import { report, useWorkspace } from "../../stores/workspace";
 import { useI18n } from "../../i18n/useI18n";
+import { snippetText } from "./snippet";
 export function Search({ open }: { open: (n: NoteSummary) => void }) {
   const { t } = useI18n();
   const [query, set] = useState("");
@@ -90,7 +91,7 @@ export function Search({ open }: { open: (n: NoteSummary) => void }) {
                   {n?.title} ·{" "}
                   {projects.find((p) => p.id === n?.projectId)?.name}
                 </strong>
-                <small>{snippet}</small>
+                <small>{snippetText(snippet)}</small>
               </button>
             );
           })}

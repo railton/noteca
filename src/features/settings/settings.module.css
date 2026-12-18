@@ -64,7 +64,13 @@
   padding: 0;
   margin: 0;
   flex: none;
-  accent-color: var(--nt-accent);
+  accent-color: var(--nt-checkbox);
+}
+
+/* O foco aparece na linha inteira (.toggle:focus-within); o anel interno
+   sobreposto ao checkbox nativo deformava o controle no WebKitGTK. */
+.toggle input:focus-visible {
+  outline: none;
 }
 
 .actionRow {
@@ -85,13 +91,13 @@
 }
 
 .actionRow button:global(.primary) {
-  border-color: var(--nt-accent);
-  background: var(--nt-accent);
-  color: var(--nt-accent-text);
+  border-color: transparent;
+  background: var(--nt-primary);
+  color: var(--nt-primary-text);
 }
 
 .actionRow button:global(.primary):hover {
-  background: var(--nt-accent-hover);
+  background: var(--nt-primary-hover);
 }
 
 .updateBox {

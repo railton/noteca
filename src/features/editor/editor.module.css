@@ -3,16 +3,20 @@
   display: flex;
   flex-direction: column;
   container-type: inline-size;
-  --pad: clamp(20px, 4cqw, 40px);
+  --pad: clamp(20px, 4cqw, var(--nt-editor-padding));
+  /* v3: toolbar e rodapé ficam recuados dentro do painel do editor. */
+  --inset: clamp(10px, 1.6cqw, 16px);
 }
 .header {
-  padding: 18px var(--pad) 14px;
+  padding: 20px var(--pad) 14px;
 }
+/* Título fluido: 32 px no painel largo, encolhe com o editor e só passa
+   para a linha de cima dos ícones abaixo de 440 px de painel. */
 .titleInput {
   border: 0;
-  font-size: var(--nt-font-heading);
-  font-weight: 680;
-  letter-spacing: -0.03em;
+  font-size: clamp(20px, 4.4cqw, var(--nt-font-heading));
+  font-weight: 700;
+  letter-spacing: -0.02em;
   padding: 0;
   width: 100%;
   min-width: 0;
@@ -26,17 +30,26 @@
 }
 .toolbar,
 .footer {
-  border-block: 1px solid var(--nt-border);
-  padding: 5px var(--pad);
   flex-wrap: wrap;
-  gap: 2px;
+  gap: 4px;
 }
+/* v3: ícones de ação em cor de texto, como nos mockups; desabilitados
+   continuam esmaecidos pela regra global de :disabled. */
 .header button:not([aria-pressed="true"]),
 .toolbar > button:not([aria-pressed="true"]),
 .toolbar summary {
-  color: var(--nt-muted);
+  color: var(--nt-text);
+}
+.header > :global(.row) > button svg {
+  width: 21px;
+  height: 21px;
 }
 .toolbar {
+  min-height: var(--nt-toolbar);
+  margin-inline: var(--inset);
+  padding: 5px calc(var(--pad) - var(--inset) - 6px);
+  border: var(--nt-border-width) solid var(--nt-border);
+  border-radius: 10px;
   background: var(--nt-surface);
   flex-wrap: nowrap;
 }
@@ -58,7 +71,8 @@
   padding: 7px;
 }
 .toolbar :is(button, summary):hover:not(:disabled):not([aria-pressed="true"]) {
-  background: var(--nt-panel);
+  background: var(--nt-hover);
+  color: var(--nt-text);
 }
 .toolbar details {
   margin-left: auto;
@@ -72,9 +86,10 @@
   background: var(--nt-border);
 }
 .footer {
-  border-bottom: none;
-  margin-top: auto;
-  padding-block: 8px;
+  min-height: var(--nt-editor-footer);
+  margin: auto var(--inset) 0;
+  padding: 7px calc(var(--pad) - var(--inset) - 2px);
+  border-top: var(--nt-border-width) solid var(--nt-border);
   background: var(--nt-panel);
   color: var(--nt-muted);
 }
@@ -83,13 +98,24 @@
   background: var(--nt-surface);
   padding: 2px;
   border: 1px solid var(--nt-border);
-  border-radius: var(--nt-radius-panel);
+  border-radius: var(--nt-radius-pill);
 }
 .modes button {
-  font-size: 13px;
-  min-height: 28px;
-  padding: 4px 10px;
+  font-size: 14px;
+  min-height: 30px;
+  padding: 4px 14px;
   gap: 6px;
+  color: var(--nt-muted);
+  border-radius: var(--nt-radius-pill);
+}
+/* Modo ativo com a mesma inversão neutra do botão principal. */
+.modes button[aria-pressed="true"] {
+  background: var(--nt-primary);
+  color: var(--nt-primary-text);
+  font-weight: 600;
+}
+.modes button[aria-pressed="true"]:hover {
+  background: var(--nt-primary-hover);
 }
 .modes button:hover:not([aria-pressed="true"]) {
   color: var(--nt-text);
@@ -103,7 +129,7 @@
 }
 .footer small {
   margin-inline: 8px;
-  font-size: 12px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
 .save,
@@ -131,7 +157,7 @@
   height: 15px;
 }
 .metaRow small {
-  font-size: 12px;
+  font-size: 14px;
 }
 .visual,
 .code {
@@ -142,7 +168,6 @@
   overflow-wrap: anywhere;
 }
 .visual :global(.tiptap) {
-  max-width: calc(var(--nt-editor-max-content) + 2 * var(--pad));
   min-height: 100%;
   padding: 20px var(--pad) 90px;
   outline: none;
@@ -154,17 +179,19 @@
   margin: 0.55em 0;
 }
 .visual :global(.tiptap li p) {
-  margin: 0.25em 0;
+  margin: 0.1em 0;
 }
 .visual h2 {
-  font-size: 1.4em;
-  margin-top: 1.25em;
-  margin-bottom: 0.4em;
+  font-size: calc(var(--nt-font-section-heading-scale) * 1em);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  margin-top: 0.8em;
+  margin-bottom: 0.25em;
 }
 .visual ul,
 .visual ol {
   padding-left: 24px;
-  margin-block: 0.5em;
+  margin-block: 0.3em;
 }
 .visual ul[data-type="taskList"] {
   list-style: none;
@@ -173,12 +200,35 @@
 .visual ul[data-type="taskList"] li {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: 12px;
 }
+/* Checkbox v3: quadrado com borda neutra; marcado em violeta. O traço do
+   "check" usa data: URI, permitido pelo CSP (img-src 'self' data:). */
 .visual input[type="checkbox"] {
-  accent-color: var(--nt-accent);
-  width: 16px;
-  height: 16px;
+  appearance: none;
+  flex: none;
+  width: 19px;
+  height: 19px;
+  margin: 0;
+  position: relative;
+  top: 3px;
+  border: 1.5px solid var(--nt-input-border);
+  border-radius: 4px;
+  background: var(--nt-panel);
+  cursor: pointer;
+}
+.visual input[type="checkbox"]:checked {
+  border-color: var(--nt-checkbox);
+  background: var(--nt-checkbox)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E")
+    center / 14px no-repeat;
+}
+:global([data-theme="dark"]) .visual input[type="checkbox"]:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2318191f' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
+}
+.visual input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--nt-focus);
+  outline-offset: 2px;
 }
 .visual li[data-checked="true"] > div > p {
   text-decoration: line-through;
@@ -192,12 +242,14 @@
 .visual th,
 .visual td {
   border: 1px solid var(--nt-border);
-  padding: 5px 10px;
+  padding: 4px 12px;
+  line-height: 1.5;
   text-align: left;
   vertical-align: top;
 }
 .visual th {
-  background: var(--nt-surface);
+  background: var(--nt-table-header);
+  font-weight: 600;
 }
 .visual pre,
 .visual code {
@@ -211,7 +263,8 @@
   overflow: auto;
 }
 .visual blockquote {
-  border-left: 3px solid var(--nt-focus);
+  border-left: 3px solid var(--nt-border);
+  color: var(--nt-muted);
   padding-left: 16px;
   margin-inline: 0;
 }
@@ -244,7 +297,7 @@
 }
 @container (max-width: 550px) {
   .footer {
-    padding-inline: 12px;
+    padding-inline: 4px;
   }
   .footer small:first-of-type {
     display: none;
@@ -258,7 +311,7 @@
     display: none;
   }
   .toolbar {
-    padding-inline: 10px;
+    padding-inline: 4px;
   }
   .modes button {
     padding-inline: 6px;
@@ -268,9 +321,6 @@
   }
   .header {
     padding-inline: 14px;
-  }
-  .titleInput {
-    font-size: 22px;
   }
 }
 .dimensions {
@@ -329,7 +379,7 @@
 
 .metaSep {
   color: var(--nt-muted);
-  font-size: 12px;
+  font-size: 13px;
   user-select: none;
 }
 
@@ -350,7 +400,7 @@
   border: 1px solid var(--nt-border);
   border-radius: var(--nt-radius-control);
   background: var(--nt-surface);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1;
   color: var(--nt-text);
 }
@@ -378,19 +428,17 @@
   min-height: 26px;
   min-width: 0;
   padding: 0 9px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   line-height: 1;
-  color: var(--nt-muted);
-  border: 1px dashed var(--nt-border);
+  color: var(--nt-text);
+  border: 1px solid transparent;
   border-radius: var(--nt-radius-control);
-  background: transparent;
+  background: var(--nt-surface);
 }
 
 .addTagBtn:hover {
-  color: var(--nt-accent-text);
-  border-color: var(--nt-accent);
-  background: var(--nt-accent);
+  background: var(--nt-hover);
 }
 
 .tagInput {
@@ -399,7 +447,7 @@
   width: 108px;
   min-width: 72px;
   padding: 0 8px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1;
   font-weight: 400;
   border: 1px solid var(--nt-accent);
@@ -485,6 +533,7 @@
 }
 .visual :global(.tiptap) {
   font: var(--note-size)/var(--nt-font-line-height) var(--note-font);
+  font-weight: 450;
 }
 .code :global(.cm-editor) {
   font-size: var(--note-size);
@@ -539,9 +588,6 @@
 @container (max-width:570px) {
   .header > :global(.row) {
     gap: 1px;
-  }
-  .titleInput {
-    font-size: 21px;
   }
   .find,
   .resize {
@@ -612,13 +658,14 @@
 .titleInput:not(:focus) {
   text-overflow: ellipsis;
 }
-@container (max-width: 540px) {
+@container (max-width: 440px) {
   .header > :global(.row) {
     flex-wrap: wrap;
     justify-content: flex-end;
   }
   .titleInput {
     flex-basis: 100%;
+    font-size: 22px;
   }
   .header {
     padding-block: 10px 8px;
@@ -673,13 +720,20 @@
 .editor[data-expanded="true"] {
   --pad: clamp(24px, 5cqw, 56px);
 }
-.editor[data-expanded="true"] :is(.header, .toolbar, .footer, .resize, .find) {
+.editor[data-expanded="true"] :is(.header, .resize, .find) {
   padding-inline: max(
     var(--pad),
     calc((100% - var(--nt-editor-max-content)) / 2)
   );
 }
+.editor[data-expanded="true"] :is(.toolbar, .footer) {
+  padding-inline: max(
+    calc(var(--pad) - var(--inset) - 6px),
+    calc((100% - var(--nt-editor-max-content)) / 2 - var(--inset))
+  );
+}
 .editor[data-expanded="true"] .visual :global(.tiptap) {
+  max-width: calc(var(--nt-editor-max-content) + 2 * var(--pad));
   margin-inline: auto;
 }
 .editor[data-expanded="true"] .code :global(.cm-editor) {
@@ -687,8 +741,8 @@
   margin: auto;
 }
 .toolbar svg {
-  width: 17px;
-  height: 17px;
+  width: 19px;
+  height: 19px;
 }
 .viewer {
   max-width: 94vw;
