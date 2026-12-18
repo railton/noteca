@@ -72,7 +72,8 @@ cargo test --locked --manifest-path src-tauri/Cargo.toml
 - **Formato canônico:** o Markdown (GFM) é sempre a representação oficial da nota; nunca introduza elementos visuais que quebrem a conversão bidirecional sem fallback explícito.
 - **Privacidade:** não adicione telemetria, analytics, fontes externas remotas ou chamadas de rede para conteúdos de notas.
 - **Internacionalização:** todo texto visível na interface deve existir nos dicionários `pt-BR` e `en` em [`src/i18n/index.ts`](src/i18n/index.ts).
-- **Versionamento e releases:** ao atualizar a versão do aplicativo, mantenha o mesmo número em `package.json`, `src-tauri/Cargo.toml` e `src-tauri/tauri.conf.json`.
+- **Versionamento e releases:** atualize a versão com `python3 scripts/version.py X.Y.Z`, que mantém o mesmo número em `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` e `src-tauri/tauri.conf.json`.
+- **Revisão dos `.md` a cada release:** antes de publicar, revise README, CONTRIBUTING, `docs/` e `flatpak/` e não deixe informação antiga, como títulos presos a uma versão passada ou uma seção "em preparação" de versão já publicada. O `version.py` lista as menções a outras versões ao subir a versão.
 - **Histórico Git:** escreva mensagens de commit claras e objetivas (ex.: `feat: ...`, `fix: ...`, `docs: ...`), sem mencionar assistentes ou modelos de IA em mensagens ou trailers de commit.
 
 ### Arraste nativo de arquivos no Linux
