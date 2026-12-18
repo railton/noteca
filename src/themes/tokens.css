@@ -25,6 +25,8 @@
   --nt-hover: #e9e9ef;
   --nt-selected-hover: #e6ddf8;
   --nt-input-border: #777985;
+  --nt-scrollbar: #c6c7d0;
+  --nt-scrollbar-hover: #9a9ca8;
   --nt-disabled-text: #787a87;
   --nt-table-header: #f0f0f4;
   --nt-checkbox: #6944c5;
@@ -56,6 +58,8 @@
   --nt-hover: #292a33;
   --nt-selected-hover: #3a2e50;
   --nt-input-border: #80818d;
+  --nt-scrollbar: #4a4b57;
+  --nt-scrollbar-hover: #6c6d7a;
   --nt-disabled-text: #9596a0;
   --nt-table-header: #262730;
   --nt-checkbox: #ad91f3;

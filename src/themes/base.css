@@ -350,3 +350,32 @@ dialog form .row {
     pointer-events: auto;
   }
 }
+
+/* Barras de rolagem finas e discretas, iguais no WebView2 (Windows) e no
+   WebKitGTK (Linux): sem setas nem trilho, só uma pílula de 4 px sempre
+   visível. Revelá-la no :hover da área não funciona no WebKitGTK, que não
+   redesenha a barra quando o hover muda no conteúdo. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  min-height: 32px;
+  border: 3px solid transparent;
+  border-radius: var(--nt-radius-pill);
+  background-color: var(--nt-scrollbar);
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--nt-scrollbar-hover);
+}

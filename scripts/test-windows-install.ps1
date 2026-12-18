@@ -136,6 +136,11 @@ function Save-NotecaPreviews([string]$Executable) {
                 if (Test-Path -LiteralPath $dataDir) { Start-Sleep -Seconds 1 }
             }
             if (Test-Path -LiteralPath $dataDir) { throw "Não foi possível limpar $dataDir." }
+            # Tamanho salvo pela execução com perfil limpo (feita com a tela menor):
+            # sem ele, a janela abre no tamanho padrão de 1440x900.
+            foreach ($root in $env:APPDATA, $env:LOCALAPPDATA) {
+                Remove-Item -LiteralPath (Join-Path $root 'app.noteca.desktop/.window-state.json') -Force -ErrorAction SilentlyContinue
+            }
             & $python.Source scripts/seed-preview-data.py (Join-Path $dataDir 'noteca.sqlite3') src-tauri/migrations $theme
             if ($LASTEXITCODE -ne 0) { throw "Falha ao criar os dados de demonstração ($theme)." }
             Test-NotecaWindow $Executable {
