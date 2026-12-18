@@ -192,3 +192,44 @@ A 0.1.3 foi publicada após a validação das pipelines Linux e Windows e das as
 - Pacotes candidatos `AppImage`, `DEB`, `RPM` gerados em `build/linux/0.1.6/` (e `build/linux/`) e `NSIS` cruzado (`PE32`) em `build/windows/0.1.6/`, todos com `SHA256SUMS` conferidos.
 - Validação interativa confirmada em Ubuntu GNOME Wayland (`ubuntu-appindicators`): menu da bandeja exibe *Mostrar / ocultar Noteca* e *Sair* após migrar atualizações de rótulo para `MenuItem::set_text` na thread principal.
 - GitHub Actions (`Noteca desktop`, run `50210897748` em `release/0.1.6` com actions Node 24) aprovado nos três jobs: `linux` (container de verificação + AppImage/DEB/RPM + assinatura), `windows-cross` (NSIS em Linux) e `windows` (lint, format, typecheck, 91 Vitest, 30 Playwright, Vite build, rustfmt, Clippy, 21 Cargo, geração de NSIS + MSI + assinaturas e teste real de instalação, abertura, fechamento da janela principal `Tauri Window` e desinstalação de ambos os instaladores via `scripts/test-windows-install.ps1`).
+
+## Redesign visual v3 (Starter Kit v3) — versão de testes
+
+Redesign incremental dos dois temas conforme o Starter Kit v3 (DESIGN, BRAND, VISUAL-QA, tokens e mockups claro/escuro), hoje em `starter-kit/`. Sem mudança de funcionalidades, dados, schema, IPC, capabilities, bundle ID ou versão.
+
+1. Tokens: `src/themes/tokens.css` recebeu o contrato v3 (primário neutro, hover, seleção com hover, borda de campo, texto desabilitado, cabeçalho de tabela, checkbox, raios 7/12/pill, moldura de 8 px, vão de 3 px, alturas de toolbar/rodapé/linhas). `--nt-accent-text` escuro passou a `#101016`. As cores base já eram as do v3. Marca e ícones Tauri já eram idênticos aos do Brand Kit v2 do pacote e foram mantidos.
+2. Shell: barra superior sobre o canvas, sem borda; três painéis sólidos com borda de 1 px e raio 12 sobre o fundo neutro; divisórias de redimensionamento ocupam o vão de 3 px e continuam acessíveis por teclado e ponteiro.
+3. Seleção: removido o filete lateral (`border-left`) de projetos e notas. Seleção é só fundo plano (lilás no claro, violeta fechado no escuro) com hover próprio. `:focus-visible` preservado. Lista de notas plana, com divisórias neutras recuadas que somem ao redor da linha selecionada.
+4. Ações: `Nova nota` e botões `.primary` (inclusive em Configurações) usam preto no claro e cinza-claro no escuro; o modo ativo Visual/Markdown segue a mesma inversão em seletor tipo pílula. `+ tag` deixou o tracejado e o hover violeta.
+5. Editor: toolbar em superfície arredondada e recuada; rodapé com divisória superior recuada; tabela com cabeçalho `--nt-table-header` e padding 8×10; H2 em 23 px; checkbox `--nt-checkbox`; citação com borda neutra. No modo normal, o conteúdo usa toda a largura do painel; o modo expandido continua centralizado em 800 px (divergência intencional: `--nt-editor-max-content: none` do kit quebraria o `calc()` da centralização).
+6. Larguras: `App.tsx` passou a descontar a moldura v3 (padding, vãos e bordas) no cálculo das colunas, para o painel do editor manter 480 px. O E2E "painéis com conteúdo, ferramentas e rodapé" teve o limiar ajustado à geometria recuada (440 px no desktop; largura da janela − 48 abaixo de 720 px), mantendo a verificação de ausência de transbordo.
+
+### Validação local
+
+- `prettier --check`, `eslint`, `tsc --noEmit` e Vitest (91 testes, 14 arquivos) aprovados localmente.
+- Playwright E2E local (Chromium headless, mock do IPC): 30/30 aprovados após o ajuste do limiar acima.
+- Capturas comparativas antes/depois em 1440×900, 1280×800 e 900×700 nos dois temas, mais modo Markdown, Configurações, busca global, menu da nota, ordenação, estado vazio e foco de teclado, geradas em `tmp/v3-preview/` (fora do Git).
+- `vite build` local aprovado.
+- `./scripts/docker-build.sh check`: na primeira execução, concorrente com uma rodada local de Playwright, o E2E "localiza, substitui e desfaz" estourou 30 s; o mesmo teste passou 10/10 isolado. A segunda execução aprovou tudo: Vitest 91/91, rustfmt, Clippy `-D warnings`, Cargo Test 21/21 e Playwright 30/30.
+- AppImage de teste gerado com `docker buildx bake appimage --set "appimage.output=type=local,dest=build/test/v3-design"` (fora de `build/linux/0.1.6/`), `SHA256SUMS` conferido. Ainda mantém a versão 0.1.6 no nome. Não executado em sessão gráfica nesta etapa; DEB, RPM e NSIS não foram gerados.
+- `starter-kit/` passou a conter apenas o kit v3 (o kit anterior pedia filete lateral e violeta nas ações primárias e foi removido; continua no histórico Git). `AGENTS.md` aponta para `starter-kit/docs/` e registra as regras do v3 e a calibração aprovada.
+
+### Tipografia v3 (calibrada contra os mockups)
+
+Medição pixel a pixel dos mockups (reduzidos a 1440 px) contra capturas do app mostrou texto maior, mais pesado e com mais contraste nos mockups. Sem Inter instalada, a interface caía em Noto Sans (Linux) ou Segoe UI (Windows).
+
+1. Fontes empacotadas localmente: Inter 4.1 variável (normal e itálico) e JetBrains Mono 2.304 (400/700) em `src/assets/fonts/`, declaradas em `src/themes/fonts.css` com `font-display: block`. Licenças SIL OFL 1.1 em `public/licenses/`, copiadas para o pacote. Nada é buscado da rede; o CSP `default-src 'self'` cobre `font-src`. O AppImage passou de 5,1 para 6,0 MB.
+2. Escala: navegação 15 px, contagens e "PROJETOS" 13 px, título da nota na lista 16 px/700, data 13 px, "Nova nota" 15 px, metadados e rodapé 14 px, título do editor 32 px, H2 em 700. Tamanho padrão do texto das notas passou de 15 para 18 px (`defaultFontSize`); quem já escolheu um tamanho em Configurações mantém a escolha. Divergência intencional: as faixas do DESIGN v3 (título 28–30, H2 22–24, corpo 15–16) ficam abaixo do que os mockups aprovados medem (≈ 32, ≈ 27 e ≈ 18 px); priorizou-se a fidelidade aos mockups, a pedido.
+3. Peso e contraste: texto base 450, antialiasing em escala de cinza; ícones de navegação, lista, toolbar e cabeçalho em cor de texto (antes, secundária). Tokens ajustados: `--nt-muted` claro `#626473` → `#50525f`, escuro `#a6a7b3` → `#b5b6c1`; `--nt-text` escuro `#e9e9ef` → `#efeff4`. Projeto/atalho ativo mantém o texto principal (só o fundo indica a seleção), como nos mockups.
+4. Editor: checkbox próprio de 19 px (borda neutra, marcado em `--nt-checkbox`), ritmo vertical mais compacto (H2, listas, células de tabela com padding 4×12 e line-height 1,5), ícones da toolbar 19 px, margem lateral até 32 px.
+5. `.dockerignore` (lista de permissões) passou a incluir `public/`; sem isso os builds Docker/CI saíam sem as licenças. Conferido extraindo o AppImage: fontes e licenças embutidas no binário.
+6. Validação local após a calibração: Prettier, ESLint, `tsc`, Vitest 91/91, Playwright 30/30 e `vite build` (fontes e licenças presentes em `dist/`). Comparações lado a lado em `tmp/v3-preview/compare-*.png` (fora do Git). `./scripts/docker-build.sh check` aprovado (Vitest 91/91, rustfmt, Clippy, Cargo Test 21/21, Playwright 30/30). AppImage de teste regerado em `build/test/v3-design/` (6,0 MB, `SHA256SUMS` conferido); não aberto em sessão gráfica, portanto o carregamento das fontes no WebKitGTK real ainda não foi confirmado visualmente.
+
+### Teste do AppImage real (WebKitGTK)
+
+Executado em container offline (`--network none`, imagem `noteca-test-desktop`, Xvfb 1440×900, xdotool), com dados temporários semeados pelas migrations (4 projetos, 4 notas, incluindo checklist e tabela) e sem a fonte Inter instalada no sistema:
+
+- Janela abre e renderiza com Inter e JetBrains Mono empacotadas (confirmado nas capturas), tema claro.
+- Digitação no editor gravada no SQLite pelo autosave; alternância Visual/Markdown (Ctrl+Shift+M) persistida em `editorMode` nos dois sentidos; busca global (Ctrl+K) com resultado; nova nota (Ctrl+N) com título gravado (4 → 5 notas); janela 1100×700 sem recorte.
+- Após fechar: `PRAGMA integrity_check` = `ok`. Reaberto em tema escuro: 5 notas e texto digitado preservados.
+- Limitação do harness: `xdotool type` não envia caracteres acentuados no locale do container; o texto digitado no teste foi ASCII (acentos seguem cobertos pelo Vitest/Playwright).
