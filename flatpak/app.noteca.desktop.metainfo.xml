@@ -6,6 +6,7 @@
   <summary xml:lang="en">Offline-first Markdown notes organized by project</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
+  <url type="homepage">https://github.com/railton/noteca</url>
   <launchable type="desktop-id">app.noteca.desktop.desktop</launchable>
   <content_rating type="oars-1.1" />
   <description>
@@ -16,7 +17,7 @@
     <ul>
       <li>Editor duplo Visual (Tiptap) e Markdown puro (CodeMirror) com tabelas e imagens coladas</li>
       <li>Busca global instantânea com SQLite FTS5 e tolerância a acentos</li>
-      <li>Temas claro, escuro e sistema</li>
+      <li>Temas claro, escuro e sistema, com as fontes Inter e JetBrains Mono incluídas</li>
       <li>Importação/exportação Markdown e backup completo em JSON com restauração atômica</li>
     </ul>
   </description>
@@ -26,6 +27,28 @@
     <category>TextEditor</category>
   </categories>
   <releases>
+    <release version="0.2.0" date="2026-12-18">
+      <description>
+        <p>Novo visual nos temas claro e escuro, com painéis arredondados, seleção indicada pelo fundo da linha e fontes Inter e JetBrains Mono incluídas no aplicativo.</p>
+        <ul>
+          <li>Texto das notas com 18 px por padrão, mantendo o tamanho já escolhido nas Configurações</li>
+          <li>Busca com o trecho encontrado em texto corrido, sem marcação Markdown</li>
+          <li>Título do editor ajustado a janelas médias e barras de rolagem finas</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.1.6" date="2026-12-17">
+      <description><p>Bandeja do sistema e atalho global, notificação de desfazer aprimorada, limpeza manual de imagens sem referência e seletores unificados.</p></description>
+    </release>
+    <release version="0.1.5" date="2026-12-17">
+      <description><p>Nova identidade visual, arraste de notas para projetos com desfazer, seleção múltipla, restauração da janela e imagens guardadas como arquivos locais.</p></description>
+    </release>
+    <release version="0.1.4" date="2026-12-16">
+      <description><p>Redimensionamento de imagens e colunas de tabela por arraste, colagem de faixas de planilha e melhorias em blocos de código.</p></description>
+    </release>
+    <release version="0.1.3" date="2026-12-15">
+      <description><p>Localizar e substituir, menu contextual, ferramentas de tabela, personalização do editor, impressão em PDF, backup agendado e importação em lote.</p></description>
+    </release>
     <release version="0.1.1" date="2026-12-15">
       <description><p>Correções na validação e distribuição dos pacotes desktop.</p></description>
     </release>

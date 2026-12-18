@@ -1,6 +1,6 @@
 # Empacotamento Flatpak — Noteca
 
-O manifesto [app.noteca.desktop.yml](app.noteca.desktop.yml) usa o runtime `org.gnome.Platform` 47 (que já fornece WebKitGTK 4.1 e GTK 3 compartilhados pelo sistema), mantendo o pacote do aplicativo enxuto (~3–5 MiB) e sem permissão de rede (`--share=network` omitido por padrão no MVP offline).
+O manifesto [app.noteca.desktop.yml](app.noteca.desktop.yml) usa o runtime `org.gnome.Platform` 47 (que já fornece WebKitGTK 4.1 e GTK 3 compartilhados pelo sistema), mantendo o pacote do aplicativo enxuto (o binário da 0.2.0 tem ~11 MiB descompactado, sem WebKitGTK ou GTK embutidos) e sem permissão de rede (`--share=network` omitido por padrão no MVP offline).
 
 ## Como gerar localmente
 
@@ -16,5 +16,5 @@ O manifesto [app.noteca.desktop.yml](app.noteca.desktop.yml) usa o runtime `org.
 4. Opcionalmente gere um bundle `.flatpak` portátil:
    ```sh
    flatpak-builder --repo=build/flatpak-repo --force-clean build/flatpak-build flatpak/app.noteca.desktop.yml
-   flatpak build-bundle build/flatpak-repo build/linux/Noteca-0.1.1-x86_64.flatpak app.noteca.desktop
+   flatpak build-bundle build/flatpak-repo build/linux/Noteca-0.2.0-x86_64.flatpak app.noteca.desktop
    ```
