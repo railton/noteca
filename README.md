@@ -147,7 +147,7 @@ As sete cópias automáticas mais recentes ficam na subpasta `backups` ao lado d
 
 ## Roadmap
 
-### 0.2.1 em preparação
+### 0.2.1 publicada
 
 - **Atualização pelo MSI no Windows:** quem instalou pelo `.msi` passa a receber a atualização em MSI, na mesma instalação. Até a 0.2.0, o atualizador baixava o instalador `.exe` também para essas instalações, o que criava uma segunda cópia ou falhava.
 - **Registro de diagnóstico local** (`logs/noteca.log` na pasta de dados), sem conteúdo de notas, para facilitar o suporte.

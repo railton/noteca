@@ -270,3 +270,9 @@ Mudanças:
 - `./scripts/docker-build.sh check`: rustfmt, Clippy, Cargo Test 26/26 (cinco testes novos do registro, incluindo a troca da pasta do usuário), lint, typecheck, Vitest 100/100 e Playwright 30/30.
 - AppImage de teste (`build/test/v021`, 6,09 MB, 61 KB a mais que a 0.2.0) aberto em container com pasta de dados temporária: `logs/noteca.log` criado com a abertura (`pacote appimage`) e a verificação de atualização em três linhas, sem o manifesto. A instalação pelo MSI e pelo `.exe` só pode ser conferida no Windows: o teste de instalação da CI cobre o tipo de pacote gravado; a atualização de ponta a ponta fica para depois da publicação, a partir de uma 0.2.0 instalada por MSI.
 - `generate-latest-json.py` com arquivos de teste: gera as quatro chaves e omite a do MSI quando falta o `.msi.sig`.
+
+### Publicação da 0.2.1
+
+- Antes da tag, a branch `fix/atualizacao-msi-e-log` passou nos três jobs da CI (run `50390109814`). No job `windows`, o teste de instalação confirmou no `noteca.log` os pacotes `nsis` e `msi`.
+- Tag `v0.2.1` publicada a partir do commit de versão, após a CI desse commit. Pull request da branch para `main` aberto junto com a release.
+- A atualização de ponta a ponta de uma 0.2.0 instalada pelo MSI só pode ser conferida depois da publicação, numa máquina Windows.
