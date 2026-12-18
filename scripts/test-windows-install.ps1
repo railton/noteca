@@ -13,65 +13,65 @@ function Invoke-Installer([string]$File, [string]$Arguments) {
 
 Add-Type -TypeDefinition @'
 using System;
-using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
-public static class WinDiag {
+public static class NotecaWin {
+    private const uint WM_CLOSE = 0x0010;
     private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
     [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr hWnd, StringBuilder sb, int max);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr hWnd, StringBuilder sb, int max);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hWnd);
-    [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hWnd);
-    public static string ListWindows(int targetPid) {
-        var list = new List<string>();
+    [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+    public static IntPtr FindMainWindow(int targetPid) {
+        IntPtr found = IntPtr.Zero;
         EnumWindows((h, _) => {
             GetWindowThreadProcessId(h, out uint pid);
-            if (pid == (uint)targetPid) {
+            if (pid == (uint)targetPid && IsWindowVisible(h)) {
                 var t = new StringBuilder(128);
                 var c = new StringBuilder(128);
                 GetWindowText(h, t, 128);
                 GetClassName(h, c, 128);
-                list.Add($"{h.ToInt64()}[class={c},title='{t}',vis={IsWindowVisible(h)},min={IsIconic(h)}]");
+                if (t.ToString() == "Noteca" && c.ToString() == "Tauri Window") {
+                    found = h;
+                    return false;
+                }
             }
             return true;
         }, IntPtr.Zero);
-        return string.Join(" | ", list);
+        return found;
+    }
+    public static bool RequestClose(IntPtr hWnd) {
+        return hWnd != IntPtr.Zero && PostMessage(hWnd, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
     }
 }
 '@
 
 function Test-NotecaWindow([string]$Executable) {
-    $traceFile = Join-Path $env:RUNNER_TEMP ("noteca-trace-" + [guid]::NewGuid().ToString('N') + ".log")
-    $env:NOTECA_TRACE_FILE = $traceFile
     $app = Start-Process -FilePath $Executable -PassThru
     try {
         for ($i = 0; $i -lt 60; $i++) {
             Start-Sleep -Milliseconds 500
             $app.Refresh()
             if ($app.HasExited) { throw 'O aplicativo encerrou durante a abertura.' }
-            if ($app.MainWindowHandle -ne 0 -and $app.MainWindowTitle -like '*Noteca*') {
-                $before = [WinDiag]::ListWindows($app.Id)
+            $hwnd = [NotecaWin]::FindMainWindow($app.Id)
+            if ($hwnd -ne [IntPtr]::Zero) {
                 for ($attempt = 0; $attempt -lt 15; $attempt++) {
                     $app.Refresh()
                     if ($app.HasExited) { return }
-                    if ($app.MainWindowHandle -ne 0) {
-                        [void]$app.CloseMainWindow()
+                    $current = [NotecaWin]::FindMainWindow($app.Id)
+                    if ($current -ne [IntPtr]::Zero) {
+                        [void][NotecaWin]::RequestClose($current)
                     }
                     if ($app.WaitForExit(1000)) { return }
                 }
-                $app.Refresh()
-                $after = [WinDiag]::ListWindows($app.Id)
-                $trace = if (Test-Path $traceFile) { (Get-Content $traceFile -Raw).Trim() -replace '\r?\n', '; ' } else { '<vazio>' }
-                throw "Falha ao fechar a janela (MainWindowHandle=$($app.MainWindowHandle), Title='$($app.MainWindowTitle)', HasExited=$($app.HasExited), Trace='$trace', Before='$before', After='$after')."
+                throw 'Falha ao fechar a janela principal da Noteca.'
             }
         }
         throw 'A janela da Noteca não apareceu em 30 segundos.'
     } finally {
-        Remove-Item Env:NOTECA_TRACE_FILE -ErrorAction SilentlyContinue
         if (-not $app.HasExited) { $app.Kill() }
-        Remove-Item -LiteralPath $traceFile -Force -ErrorAction SilentlyContinue
     }
 }
 

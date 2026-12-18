@@ -1,8 +1,6 @@
 use crate::database::Result;
 use serde_json::{json, Value};
 use std::{
-    fs::OpenOptions,
-    io::Write,
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -54,16 +52,7 @@ impl Default for TrayState {
     }
 }
 
-fn trace(event: &str) {
-    if let Some(path) = std::env::var_os("NOTECA_TRACE_FILE") {
-        if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(path) {
-            let _ = writeln!(file, "{event}");
-        }
-    }
-}
-
 pub fn mark_frontend_ready(app: &AppHandle) {
-    trace("frontend_ready");
     if let Some(state) = app.try_state::<TrayState>() {
         state.frontend_ready.store(true, Ordering::SeqCst);
     }
@@ -237,7 +226,6 @@ fn force_exit_fallback() {
 }
 
 fn quit_now_on_main(app: &AppHandle) {
-    trace("quit_on_main");
     force_exit_fallback();
     if let Some(state) = app.try_state::<TrayState>() {
         state.quitting.store(true, Ordering::SeqCst);
@@ -247,7 +235,6 @@ fn quit_now_on_main(app: &AppHandle) {
 }
 
 pub fn quit_now(app: &AppHandle) {
-    trace("quit_ipc");
     let handle = app.clone();
     if app
         .run_on_main_thread(move || quit_now_on_main(&handle))
@@ -415,17 +402,6 @@ pub fn init(app: &AppHandle, prefs: &Value, start_hidden_arg: bool, toggle_arg: 
     if !should_start_hidden {
         show_window_on_main(app);
     }
-    #[cfg(target_os = "windows")]
-    let hwnd_info = app
-        .get_webview_window("main")
-        .and_then(|w| w.hwnd().ok())
-        .map(|h| format!(" hwnd={:?}", h.0))
-        .unwrap_or_default();
-    #[cfg(not(target_os = "windows"))]
-    let hwnd_info = String::new();
-    trace(&format!(
-        "init_done tray_available={tray_available}{hwnd_info}"
-    ));
 }
 
 pub fn sync(app: &AppHandle, prefs: &Value) -> Result<Value> {
@@ -547,7 +523,6 @@ pub fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
             let ready = app
                 .try_state::<TrayState>()
                 .is_some_and(|s| s.frontend_ready.load(Ordering::SeqCst));
-            trace(&format!("close_requested ready={ready}"));
             if ready {
                 api.prevent_close();
                 let _ = window.emit("noteca-close-requested", ());
@@ -561,7 +536,6 @@ pub fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
             }
         }
         WindowEvent::Destroyed if window.label() == "main" => {
-            trace("window_destroyed");
             force_exit_fallback();
             let app = window.app_handle();
             let _ = app.remove_tray_by_id(TRAY_ID);
