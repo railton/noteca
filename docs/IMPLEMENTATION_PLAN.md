@@ -233,3 +233,11 @@ Executado em container offline (`--network none`, imagem `noteca-test-desktop`, 
 - Digitação no editor gravada no SQLite pelo autosave; alternância Visual/Markdown (Ctrl+Shift+M) persistida em `editorMode` nos dois sentidos; busca global (Ctrl+K) com resultado; nova nota (Ctrl+N) com título gravado (4 → 5 notas); janela 1100×700 sem recorte.
 - Após fechar: `PRAGMA integrity_check` = `ok`. Reaberto em tema escuro: 5 notas e texto digitado preservados.
 - Limitação do harness: `xdotool type` não envia caracteres acentuados no locale do container; o texto digitado no teste foi ASCII (acentos seguem cobertos pelo Vitest/Playwright).
+
+### Ajustes incluídos na 0.2.0 (em preparação)
+
+1. Trecho da busca: o FTS5 devolve o Markdown cru (`snippet()` em `database.rs`). A limpeza é feita na UI por `snippetText` (`src/features/search/snippet.ts`): remove cercas, réguas, delimitadores de tabela, marcadores de título, citação, lista e tarefa, marcação inline e HTML, decodifica entidades, separa células por vírgula e linhas por " · ". O texto continua vindo do mesmo índice; só a exibição muda. Testes em `tests/search-snippet.test.ts`, incluindo fragmentos cortados no meio da marcação.
+2. Título do editor: tamanho fluido (`clamp(20px, 4.4cqw, 32px)` sobre o container do editor) no lugar dos degraus de 21/22 px. A quebra para a linha de cima dos ícones passou de 540 para 440 px de painel, de modo que em janelas de 1100 px o título continua ao lado das ações.
+3. Prévia de arraste: o botão arrastável da linha herda fundo e raio da linha. A prévia gerada pelo WebView é uma foto do botão e saía transparente, com texto lilás sobre fundo claro no tema escuro.
+4. Configurações: as caixas de marcação usam `--nt-checkbox`, e o anel de foco fica só na linha (`.toggle:focus-within`). O anel interno deformava o checkbox nativo no WebKitGTK.
+5. Capturas do README (`docs/screenshots/`, 1440×900) refeitas no AppImage real, em container offline com dados temporários: claro, escuro, Configurações, arraste e seleção múltipla nos dois temas.

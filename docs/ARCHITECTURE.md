@@ -26,7 +26,7 @@ noteca/
 ├── .github/workflows/          # Pipeline CI/CD (Linux, Windows nativo/cross, assinatura e release)
 ├── docker/                     # Dockerfiles especializados (Linux e Windows cross) e script coletor
 ├── docs/                       # Documentação técnica e capturas da aplicação
-│   ├── screenshots/            # Capturas reais usadas no README (claro, escuro e configurações)
+│   ├── screenshots/            # Capturas reais usadas no README (temas, configurações, arraste e seleção)
 │   ├── ARCHITECTURE.md         # Stack, estrutura do código e decisões arquiteturais
 │   ├── DISTRIBUTION.md         # Empacotamento, assinaturas do updater e medições de tamanho
 │   └── IMPLEMENTATION_PLAN.md  # Histórico técnico de entregas e validações
