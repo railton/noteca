@@ -74,7 +74,7 @@ A Noteca grava um registro local (`tauri-plugin-log`) em `logs/noteca.log`, dent
 - as etapas do atualizador: verificação, versão e endereço baixado, fim do download e as falhas. Durante uma instalação entram também as mensagens de depuração do plugin, com o manifesto recebido e o caminho e os argumentos do instalador; nas verificações comuns elas ficam de fora, porque repetem o manifesto inteiro;
 - as operações que falharam, só com o nome da operação e o erro técnico, e falhas internas (pânicos) com o local no código.
 
-Nunca entram títulos, conteúdo de notas, nomes de projetos ou valores lidos de backups: dos erros de JSON saem só a categoria e a posição, e das falhas internas só mensagens fixas do código. O registro não sai do computador; para suporte, o usuário envia o arquivo se quiser.
+Nunca entram títulos, conteúdo de notas, nomes de projetos ou valores lidos de backups: dos erros de JSON saem só a categoria e a posição, e das falhas internas só mensagens fixas do código. A pasta do usuário nos caminhos é trocada por `%USERPROFILE%` no Windows (inclusive o formato curto `NOME~1` da pasta temporária e as barras duplicadas das mensagens do plugin) e por `~` no Linux, para o arquivo não levar o nome de usuário. O registro não sai do computador; para suporte, o usuário envia o arquivo se quiser.
 
 ## Verificação de instalação no Windows
 

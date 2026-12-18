@@ -132,7 +132,7 @@ Cada release acompanha o arquivo `SHA256SUMS` para verificação de integridade 
 - **Onde ficam seus dados:** tudo é armazenado localmente no arquivo `noteca.sqlite3`:
   - **Linux:** `~/.local/share/app.noteca.desktop/noteca.sqlite3`
   - **Windows:** `%LOCALAPPDATA%\app.noteca.desktop\noteca.sqlite3`
-- **Registro de diagnóstico:** a subpasta `logs` da mesma pasta guarda o `noteca.log`, com eventos do aplicativo e do atualizador, sem conteúdo de notas. Ele não é enviado a lugar nenhum. Em caso de problema, abra **Configurações → Abrir pasta de dados** e anexe o arquivo ao relato, se quiser.
+- **Registro de diagnóstico:** a subpasta `logs` da mesma pasta guarda o `noteca.log`, com eventos do aplicativo e do atualizador, sem conteúdo de notas e sem o nome de usuário nos caminhos. Ele não é enviado a lugar nenhum. Em caso de problema, abra **Configurações → Abrir pasta de dados** e anexe o arquivo ao relato, se quiser.
 - **Zero coleta de dados:** nenhum conteúdo de notas, nomes de projetos ou métricas de uso é enviado para servidores externos. A única requisição de rede opcional é a leitura anônima do manifesto assinado `latest.json` no GitHub Releases para avisar sobre novas versões — opção que pode ser desativada em **Configurações → Atualizações**.
 
 ### Backup automático opcional
