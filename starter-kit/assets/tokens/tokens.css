@@ -1,4 +1,4 @@
-/* Noteca design tokens — apply data-theme on root. */
+/* Noteca v3: apply data-theme to the root; integrate with existing theme provider. */
 :root, [data-theme="light"] {
   color-scheme: light;
   --nt-background: #F7F7FA;
@@ -17,6 +17,17 @@
   --nt-success: #16734D;
   --nt-danger: #B42332;
   --nt-code-background: #F1F1F5;
+  --nt-primary: #141414;
+  --nt-primary-text: #FFFFFF;
+  --nt-primary-hover: #303038;
+  --nt-primary-active: #080809;
+  --nt-hover: #E9E9EF;
+  --nt-selected-hover: #E6DDF8;
+  --nt-input-border: #777985;
+  --nt-disabled-text: #787A87;
+  --nt-table-header: #F0F0F4;
+  --nt-checkbox: #6944C5;
+  --nt-checkbox-text: #FFFFFF;
 }
 
 [data-theme="dark"] {
@@ -29,7 +40,7 @@
   --nt-text: #E9E9EF;
   --nt-muted: #A6A7B3;
   --nt-accent: #8054D8;
-  --nt-accent-text: #FFFFFF;
+  --nt-accent-text: #101016;
   --nt-accent-hover: #7044C8;
   --nt-selected: #302643;
   --nt-selected-text: #DDD0FF;
@@ -37,9 +48,21 @@
   --nt-success: #57C99A;
   --nt-danger: #F28B94;
   --nt-code-background: #18191F;
+  --nt-primary: #E4E4EA;
+  --nt-primary-text: #18191F;
+  --nt-primary-hover: #F3F3F7;
+  --nt-primary-active: #C8C8D1;
+  --nt-hover: #292A33;
+  --nt-selected-hover: #3A2E50;
+  --nt-input-border: #80818D;
+  --nt-disabled-text: #9596A0;
+  --nt-table-header: #262730;
+  --nt-checkbox: #AD91F3;
+  --nt-checkbox-text: #18191F;
 }
 
 :root {
+  --nt-border-width: 1px;
   --nt-space-4: 4px;
   --nt-space-8: 8px;
   --nt-space-12: 12px;
@@ -47,16 +70,28 @@
   --nt-space-24: 24px;
   --nt-space-32: 32px;
   --nt-space-40: 40px;
-  --nt-radius-control: 6px;
-  --nt-radius-panel: 8px;
+  --nt-space-3: 3px;
+  --nt-radius-control: 7px;
+  --nt-radius-panel: 12px;
+  --nt-radius-selection: 7px;
+  --nt-radius-pill: 999px;
   --nt-font-ui: Inter, system-ui, sans-serif;
   --nt-font-mono: "JetBrains Mono", ui-monospace, monospace;
   --nt-font-body: 15px;
   --nt-font-small: 13px;
   --nt-font-heading: 28px;
   --nt-font-line-height: 1.6;
+  --nt-font-note-title: 15px;
+  --nt-font-section-heading: 23px;
   --nt-header: 56px;
   --nt-projects: 240px;
   --nt-notes: 340px;
-  --nt-editor-max-content: 800px;
+  --nt-editor-max-content: none;
+  --nt-window-padding: 8px;
+  --nt-panel-gap: 3px;
+  --nt-toolbar: 44px;
+  --nt-editor-footer: 48px;
+  --nt-note-row-min: 76px;
+  --nt-project-row-min: 38px;
+  --nt-editor-padding: 32px;
 }

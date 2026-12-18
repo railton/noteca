@@ -2,10 +2,12 @@
 
 ## Fonte de verdade
 
-- Leia `starter-kit/SPEC.md` e `starter-kit/DESIGN.md` antes de modificar o projeto.
-- Use os PNGs de `starter-kit/mockups/` como referência de composição, não como componentes ou fundos da aplicação.
-- Use `starter-kit/tokens/tokens.json` / `src/themes/tokens.css` e `starter-kit/brand/` / `src/assets/brand/` como base da implementação visual.
-- Em conflitos entre mockups e documentos, siga a especificação e o guia de design. Os dois temas devem compartilhar a mesma estrutura e conteúdo.
+- `starter-kit/` contém somente o Starter Kit v3. Leia `starter-kit/docs/SPEC.md` e `starter-kit/docs/DESIGN.md` antes de modificar o projeto; para mudanças visuais, também `starter-kit/docs/VISUAL-QA.md`.
+- Use os PNGs de `starter-kit/assets/mockups/` como referência de composição, não como componentes ou fundos da aplicação.
+- Use `starter-kit/assets/tokens/` e `starter-kit/assets/brand/` como origem; a implementação efetiva fica em `src/themes/tokens.css` e `src/assets/brand/`.
+- Os mockups v3 aprovados prevalecem sobre as faixas numéricas do guia: a tipografia (Inter e JetBrains Mono empacotadas, escala do editor) e três tokens de cor (`--nt-muted` e `--nt-text` escuro) foram calibrados por medição contra os mockups, e `src/themes/tokens.css` é a referência vigente. Não reverter para os valores do kit sem decisão explícita.
+- Os dois temas devem compartilhar a mesma estrutura e conteúdo. O escopo funcional continua o já implementado; os mockups v3 não autorizam novas funcionalidades.
+- Regras do v3: nenhum filete vertical, `border-left`, pseudo-elemento colorido ou glow para indicar seleção (somente fundo plano e texto, com `:focus-visible` preservado); botão principal e modo ativo Visual/Markdown neutros (`--nt-primary`: preto no claro, cinza-claro no escuro); violeta restrito a seleção, foco, checkbox e marca; painéis com raio 12 sobre o canvas; sem laranja.
 
 ## Regras de implementação
 

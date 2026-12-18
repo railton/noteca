@@ -56,7 +56,7 @@ noteca/
 │   │   ├── database.rs         # Domínio SQLite, FTS5, histórico de versões, validação e backup v1/v2
 │   │   └── updater.rs          # Verificação, download com progresso e instalação de atualizações
 │   └── tauri.conf.json         # Configuração de janela, CSP, bundles e chave pública do updater
-├── starter-kit/                # Especificação original (SPEC.md, DESIGN.md, mockups e tokens base)
+├── starter-kit/                # Starter Kit v3: docs (SPEC, DESIGN, VISUAL-QA), mockups, tokens e marca
 ├── tests/                      # Suítes Vitest, SQLite (Python), scripts de build e E2E (Playwright)
 ├── CONTRIBUTING.md             # Guia de ambiente de desenvolvimento, builds e testes
 ├── Dockerfile                  # Toolchain base compartilhado (Debian 12 + Node 22 + pnpm + Rust)

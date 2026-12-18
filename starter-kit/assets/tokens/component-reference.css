@@ -1,0 +1,74 @@
+/* Illustrative v3 CSS: adapt class names to the existing React/CSS Modules
+   components. Do not import blindly or overwrite the app's focus/size logic.
+   Requires tokens.css. */
+
+/* Soft, separate desktop panels; preserve resizable splitters if existing. */
+.nt-workspace {
+  display: grid;
+  grid-template-columns: minmax(200px, var(--nt-projects))
+                         minmax(280px, var(--nt-notes))
+                         minmax(0, 1fr);
+  gap: var(--nt-panel-gap);
+  padding: var(--nt-window-padding);
+  background: var(--nt-background);
+  color: var(--nt-text);
+  font-family: var(--nt-font-ui);
+  min-height: 0;
+}
+.nt-panel {
+  border: var(--nt-border-width) solid var(--nt-border);
+  border-radius: var(--nt-radius-panel);
+  background: var(--nt-panel);
+  min-width: 0;
+  min-height: 0;
+}
+.nt-projects, .nt-notes { background: var(--nt-sidebar); }
+.nt-scroll-region { min-height: 0; overflow: auto; }
+.nt-project-row, .nt-note-row {
+  background: transparent;
+  color: var(--nt-text);
+  border: 1px solid transparent;
+  border-radius: var(--nt-radius-selection);
+  padding: var(--nt-space-3) var(--nt-space-12);
+}
+.nt-project-row { min-height: var(--nt-project-row-min); }
+.nt-note-row { min-height: var(--nt-note-row-min); padding-block: var(--nt-space-12); }
+.nt-project-row:hover, .nt-note-row:hover { background: var(--nt-hover); }
+.nt-project-row[aria-current="true"], .nt-note-row[aria-selected="true"] {
+  background: var(--nt-selected);
+  color: var(--nt-selected-text);
+  border-color: transparent;
+  box-shadow: none;
+}
+.nt-project-row[aria-current="true"]:hover, .nt-note-row[aria-selected="true"]:hover {
+  background: var(--nt-selected-hover);
+}
+/* Remove original decorative selection stripe from the source component
+   (including ::before or border-inline-start definitions), not the focus ring. */
+.nt-primary, .nt-mode[aria-pressed="true"] {
+  background: var(--nt-primary);
+  color: var(--nt-primary-text);
+  border: 1px solid transparent;
+  border-radius: var(--nt-radius-control);
+  padding: 8px 14px;
+}
+.nt-mode[aria-pressed="true"] { border-radius: var(--nt-radius-pill); }
+.nt-primary:hover, .nt-mode[aria-pressed="true"]:hover { background: var(--nt-primary-hover); }
+.nt-primary:active { background: var(--nt-primary-active); }
+.nt-workspace :is(button, input, [tabindex]):focus-visible {
+  outline: 2px solid var(--nt-focus);
+  outline-offset: 2px;
+}
+.nt-toolbar, .nt-search {
+  background: var(--nt-surface);
+  color: var(--nt-text);
+  border: 1px solid var(--nt-border);
+  border-radius: var(--nt-radius-control);
+}
+.nt-search { border-radius: var(--nt-radius-pill); }
+.nt-editor-body { color: var(--nt-text); font-size: var(--nt-font-body); line-height: var(--nt-font-line-height); }
+.nt-editor-body input[type="checkbox"] { accent-color: var(--nt-checkbox); }
+.nt-editor-body table { width: 100%; border-collapse: collapse; }
+.nt-editor-body :is(th, td) { border: 1px solid var(--nt-border); padding: 8px 10px; text-align: left; overflow-wrap: anywhere; }
+.nt-editor-body th { background: var(--nt-table-header); }
+.nt-editor-body :is(code, pre) { font-family: var(--nt-font-mono); background: var(--nt-code-background); }

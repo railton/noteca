@@ -1,6 +1,6 @@
 # Noteca — Especificação funcional do MVP
 
-**Versão:** 0.1 — proposta inicial para implementação  
+**Documentação:** v3 — atualização visual (não é a versão do binário)  
 **Idioma da interface:** português do Brasil  
 **Produto:** Noteca  
 **Slogan:** Suas ideias, em um só lugar.
@@ -9,7 +9,7 @@
 
 Aplicativo pessoal de anotações, com foco em velocidade de captura, organização por projetos e edição confortável de ideias, textos, listas, referências e trechos técnicos. Deve funcionar sem conta, sem servidor remoto e sem conexão permanente à internet, depois de instalado/carregado com os recursos locais necessários.
 
-A primeira versão deve ser simples: abrir um projeto, selecionar ou criar uma nota, escrever e voltar depois sem perder o conteúdo. A interface deve se comportar como um aplicativo desktop, ainda que a tecnologia de empacotamento não esteja decidida.
+A primeira versão deve ser simples: abrir um projeto, selecionar ou criar uma nota, escrever e voltar depois sem perder o conteúdo. A interface é uma aplicação desktop Tauri 2 para Windows e Linux.
 
 ## 2. Escopo do MVP
 
@@ -25,9 +25,13 @@ A primeira versão deve ser simples: abrir um projeto, selecionar ou criar uma n
 - Exportar/importar backup local completo e exportar nota individual em Markdown (proposta de proteção de dados mínima para o MVP).
 - Estados vazios, mensagens de erro, confirmação de operações destrutivas e navegação por teclado.
 
-### Fora do MVP
+### Funções adicionais observadas no aplicativo atual
 
-- Tags/etiquetas, favoritos, arquivo, recentes e uma seção global “Todas as notas”.
+Os mockups v3 reproduzem a captura da aplicação em andamento, que exibe Favoritos, Recentes, Arquivo, Lixeira, tags, histórico, busca na nota, impressão e exportação. Estes elementos são referências do layout existente; a captura não comprova que todas as ações estejam implementadas. Na integração v3, preserve as funcionalidades, menus, atalhos e fluxos existentes; não altere a semântica nem introduza novas regras de negócio para adequá-los ao mockup. Se alguma ação não existir no repositório, registre a divergência em vez de simular implementação ou expandir o escopo sem autorização.
+
+### Fora do MVP original (para repositório novo)
+
+- Na base inicial do MVP, tags, favoritos, arquivo, recentes, lixeira e uma seção global “Todas as notas” não são requisitos obrigatórios de implementação nova. Se já existirem no aplicativo atual, devem ser mantidos na atualização v3.
 - Google OAuth, Google Drive, sincronização entre dispositivos, colaboração e compartilhamento.
 - Cofre de senhas, criptografia de notas sensíveis, autenticação e biometria.
 - Aplicativo móvel dedicado, anexos complexos, edição em tempo real e exportação PDF/DOCX.
@@ -45,7 +49,7 @@ A interface consiste em uma barra superior compacta e três colunas independente
 | Coluna 2 — Notas | Nome do projeto, contagem, Nova nota, ordenação, lista | Criar, selecionar, renomear, mover, excluir |
 | Coluna 3 — Editor | Título editável, informações da nota, toolbar, conteúdo, status inferior | Escrever, formatar, alternar modos, exportar |
 
-Não adicionar navegação de nível superior além de projetos. A busca global continua disponível na barra superior, mas seus resultados são transitórios (não constituem uma seção permanente).
+A versão visual v3 mantém a navegação existente: Favoritos, Recentes, Arquivo e Lixeira antes da seção Projetos, como nos mockups. Em um repositório novo, implementar primeiro o escopo funcional original; não adicionar controles inertes somente para imitar a referência. A busca global continua disponível na barra superior.
 
 ### 3.1 Projetos
 
@@ -62,7 +66,7 @@ Não adicionar navegação de nível superior além de projetos. A busca global 
 - Cada linha mostra título, uma prévia de uma ou duas linhas, data relativa e estado selecionado.
 - Prévia de Markdown deve ser texto seguro e legível, sem marcação excessiva.
 - Ações contextuais: renomear, mover para outro projeto, exportar Markdown, excluir.
-- Exclusão pede confirmação; não implementar uma seção de lixeira neste MVP.
+- Exclusão pede confirmação quando apropriado. Se houver lixeira/restauração existentes, preserve a semântica e o fluxo atuais; não substituir por exclusão definitiva no redesign.
 - Ao mudar de nota ou projeto, preservar alterações pendentes antes da troca. Se falhar, informar e permitir tentar novamente, sem descartar conteúdo silenciosamente.
 
 ### 3.3 Editor
@@ -70,7 +74,7 @@ Não adicionar navegação de nível superior além de projetos. A busca global 
 - Título separado do corpo; armazenado como metadado, não inserir automaticamente um H1 duplicado no corpo.
 - Visual: editar formatação renderizada diretamente, sem mostrar caracteres Markdown desnecessários.
 - Markdown: editar o texto-fonte em fonte monoespaçada. Alternar entre Visual e Markdown sem perda de conteúdo.
-- Toolbar: desfazer/refazer, seletor parágrafo e H1 a H6, negrito, itálico, tachado, listas, lista numerada, checklist, link, citação, código inline, bloco de código e tabela. Agrupar comandos menos frequentes em menu de overflow quando faltar espaço.
+- Toolbar: desfazer/refazer, seletor parágrafo/H1/H2/H3, negrito, itálico, tachado, listas, lista numerada, checklist, link, citação, código inline, bloco de código e tabela. Agrupar comandos menos frequentes em menu de overflow quando faltar espaço.
 - Suportar Markdown comum e extensões usadas pela interface, especialmente tarefas e tabelas. Atalhos de digitação e comandos de toolbar devem gerar Markdown equivalente.
 - Subconjunto obrigatório: parágrafos, headings, **negrito**, *itálico*, ~~tachado~~, listas, checklists, links, citações, código inline, blocos cercados e tabelas simples.
 - Não oferecer sublinhado como formato básico se não houver uma representação estável de ida e volta no Markdown.
@@ -137,21 +141,20 @@ type Backup = {
 };
 ```
 
-O modelo é conceitual, não impõe TypeScript caso a stack existente seja diferente. Contagens são derivadas. Projetos e notas devem possuir IDs independentes dos nomes. Armazenar timestamps em UTC e apresentar em horário local. Toda nota deve apontar para um projeto existente.
+O modelo é conceitual e representa somente o núcleo de projetos e notas. Preserve o esquema SQLite, migrations, preferências e campos adicionais do repositório existente; não recrie ou redefina o banco para aplicar o redesign. Contagens são derivadas. Projetos e notas devem possuir IDs independentes dos nomes. Armazenar timestamps em UTC e apresentar em horário local. Toda nota deve apontar para um projeto existente.
 
-## 5. Arquitetura desktop
+## 5. Arquitetura definida
 
-A arquitetura definitiva é desktop com Tauri 2, React, TypeScript e SQLite local. Ver ARCHITECTURE.md.
+- Desktop: Tauri 2, backend nativo Rust, SQLite local (plugin oficial ou repositório em Rust já existente).
+- Frontend: React + TypeScript strict, Vite, Zustand, CSS Modules e CSS Custom Properties, Lucide React.
+- Editor: Tiptap e CodeMirror 6, Markdown como formato canônico; testes de round-trip.
+- Busca: SQLite FTS5 quando aplicável; mantenha a implementação existente durante o redesign.
+- Ferramentas: pnpm, ESLint, Prettier, Vitest, React Testing Library, Playwright para a UI web e Cargo Test para Rust.
+- Distribuição: Windows x64 NSIS EXE (MSI complementar), Linux x86_64 AppImage (DEB complementar); GitHub Actions em runners nativos. macOS fora do escopo atual.
+- Sem Electron, API REST local permanente, Docker, servidor remoto ou banco externo para o funcionamento básico.
+- Requisitos específicos de integração, dados e distribuição: veja `STACK.md`.
 
-Separar pelo menos:
-
-- `domain`: modelos e operações de projeto/nota, validação e regras.
-- `storage`: repositórios locais, migrações, exportação/importação.
-- `editor`: adapter de edição e conversão Markdown.
-- `ui`: layout, componentes, tema e navegação.
-- `tests`: persistência, edição, fluxos e acessibilidade.
-
-Antes de escolher a biblioteca do editor, verificar documentação, licença, compatibilidade e suporte real a checklists, tabelas e round-trip Markdown. Testar com conteúdo representativo. Não exigir serviços pagos, servidor externo nem APIs de IA. Para uma versão web, garantir os recursos offline por estratégia de distribuição/cache apropriada antes de afirmar funcionamento offline após recarga. Não armazenar notas apenas em memória ou usar `localStorage` como base principal de documentos; preferências pequenas podem usá-lo.
+Para um repositório já iniciado, preserve dependências, versões, arquitetura, migrations, capabilities e configuração de release efetivamente utilizadas. Alterações de stack não fazem parte do redesign.
 
 ## 6. Estados e comportamento
 
@@ -179,7 +182,8 @@ Antes de escolher a biblioteca do editor, verificar documentação, licença, co
 - [ ] Exportar backup, importar em base de teste e comparar dados; backup inválido não altera a base.
 - [ ] Testar falha de gravação simulada; status não indica sucesso incorretamente.
 - [ ] Verificar navegação por teclado, foco, rótulos acessíveis e ausência de overflow horizontal na janela desktop de referência.
-- [ ] Confirmar que nenhum login, tag, favoritos, sincronização fictícia ou credencial de demonstração entrou na interface de produção.
+- [ ] Confirmar que nenhum login, sincronização fictícia ou credencial de demonstração entrou na interface de produção; recursos de organização existentes permanecem funcionais.
+- [ ] Validar ambos os temas conforme `VISUAL-QA.md`, sem filetes decorativos de seleção.
 
 ## 8. Entregas e testes
 
@@ -196,4 +200,4 @@ Antes de escolher a biblioteca do editor, verificar documentação, licença, co
 
 **Fase 3 — Notas protegidas:** desenho de ameaça, criptografia autenticada em repouso e nos backups, gestão segura de chaves, bloqueio automático, ocultação de prévias, cópia e expiração de credenciais. Preferir gerenciador de senhas dedicado para segredos críticos até existir implementação revisada. A ordem das fases pode mudar se o armazenamento de credenciais for requisito imediato.
 
-**Fase 4 — Organização avançada:** tags, favoritos, recentes, arquivo, histórico e recuperação de exclusões, conforme necessidade real de uso.
+**Fase 4 — Organização avançada:** ampliar somente recursos ainda não implementados, conforme necessidade real de uso. A atualização visual v3 não modifica os fluxos de organização já existentes.
