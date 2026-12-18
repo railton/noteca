@@ -1066,8 +1066,11 @@ test("arrasta nota com alteração pendente e mantém edição após recarregar"
   await seedPanels(page);
   await page.reload();
   const editor = page.locator(".tiptap");
-  await editor.locator("p").first().click();
-  await page.keyboard.press("Home");
+  await editor
+    .locator("p")
+    .first()
+    .click({ position: { x: 2, y: 4 } });
+  await page.keyboard.press("Control+Home");
   await page.keyboard.insertText("Pendente ");
   const first = page
     .locator("strong")
@@ -1195,8 +1198,11 @@ test("arraste direto de uma nota fechada não interrompe a edição atual", asyn
   await seedPanels(page);
   await page.reload();
   const editor = page.locator(".tiptap");
-  await editor.locator("p").first().click();
-  await page.keyboard.press("Home");
+  await editor
+    .locator("p")
+    .first()
+    .click({ position: { x: 2, y: 4 } });
+  await page.keyboard.press("Control+Home");
   await page.keyboard.insertText("Continuar");
   await page
     .getByText("Reunião de design", { exact: true })
