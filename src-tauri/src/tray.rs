@@ -214,8 +214,9 @@ fn quit_now_on_main(app: &AppHandle) {
     if let Some(state) = app.try_state::<TrayState>() {
         state.quitting.store(true, Ordering::SeqCst);
     }
-    if let Some(tray) = app.tray_by_id(TRAY_ID) {
-        let _ = tray.set_visible(false);
+    let _ = app.remove_tray_by_id(TRAY_ID);
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.destroy();
     }
     app.exit(0);
 }
@@ -503,10 +504,18 @@ pub fn info(app: &AppHandle) -> Value {
 }
 
 pub fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
-    if let WindowEvent::Resized(_) = event {
-        if window.is_minimized().unwrap_or(false) {
-            maybe_hide_on_minimize(window.app_handle());
+    match event {
+        WindowEvent::Resized(_) => {
+            if window.is_minimized().unwrap_or(false) {
+                maybe_hide_on_minimize(window.app_handle());
+            }
         }
+        WindowEvent::Destroyed if window.label() == "main" => {
+            let app = window.app_handle();
+            let _ = app.remove_tray_by_id(TRAY_ID);
+            app.exit(0);
+        }
+        _ => {}
     }
 }
 
