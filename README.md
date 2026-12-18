@@ -146,7 +146,7 @@ As sete cópias automáticas mais recentes ficam na subpasta `backups` ao lado d
 
 ## Roadmap
 
-### 0.2.0 em preparação
+### 0.2.0 publicada
 
 - **Novo visual nos temas claro e escuro:** painéis com cantos arredondados sobre o fundo da janela, seleção indicada só pelo fundo da linha, botão principal e modo ativo Visual/Markdown em cor neutra e violeta reservado para seleção, foco e caixas de marcação. Os dois temas têm a mesma estrutura.
 - **Fontes incluídas no aplicativo:** Inter na interface e JetBrains Mono no Markdown e nos blocos de código, com a mesma aparência no Windows e no Linux, sem depender das fontes instaladas. As licenças (SIL OFL 1.1) estão em [`public/licenses/`](public/licenses/) e vão embutidas no aplicativo.
