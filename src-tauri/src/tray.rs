@@ -226,14 +226,11 @@ fn force_exit_fallback() {
 }
 
 fn quit_now_on_main(app: &AppHandle) {
+    force_exit_fallback();
     if let Some(state) = app.try_state::<TrayState>() {
         state.quitting.store(true, Ordering::SeqCst);
     }
     let _ = app.remove_tray_by_id(TRAY_ID);
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.destroy();
-    }
-    force_exit_fallback();
     app.exit(0);
 }
 
@@ -539,9 +536,9 @@ pub fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
             }
         }
         WindowEvent::Destroyed if window.label() == "main" => {
+            force_exit_fallback();
             let app = window.app_handle();
             let _ = app.remove_tray_by_id(TRAY_ID);
-            force_exit_fallback();
             app.exit(0);
         }
         _ => {}
