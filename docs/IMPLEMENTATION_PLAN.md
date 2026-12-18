@@ -275,4 +275,6 @@ Mudanças:
 
 - Antes da tag, a branch `fix/atualizacao-msi-e-log` passou nos três jobs da CI (run `50390109814`). No job `windows`, o teste de instalação confirmou no `noteca.log` os pacotes `nsis` e `msi`.
 - Tag `v0.2.1` publicada a partir do commit de versão, após a CI desse commit. Pull request da branch para `main` aberto junto com a release.
-- A atualização de ponta a ponta de uma 0.2.0 instalada pelo MSI só pode ser conferida depois da publicação, numa máquina Windows.
+- Release publicada pela run `50394947790`: os cinco pacotes conferem com o `SHA256SUMS` (AppImage 6.093.304, DEB 5.816.940, RPM 5.823.294, EXE 6.312.754 e MSI 7.372.800 bytes). O `latest.json` traz `linux-x86_64`, `windows-x86_64-nsis`, `windows-x86_64-msi` e `windows-x86_64`, com as assinaturas iguais às dos `.sig`, e `releases/latest/download/latest.json` já serve a 0.2.1. Tamanhos do README atualizados (DEB e RPM ~5,8 MB, AppImage ~6,1 MB).
+- Desinstalação conferida no código do empacotador (`tauri-bundler` 2.11.1): o MSI remove só a pasta do programa; o desinstalador NSIS apaga `%LOCALAPPDATA%\app.noteca.desktop` apenas se a opção de apagar os dados for marcada (desmarcada por padrão). O texto da release orienta quem ficou com duas instalações.
+- A atualização de ponta a ponta de uma 0.2.0 instalada pelo MSI só pode ser conferida numa máquina Windows.

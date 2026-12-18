@@ -88,9 +88,9 @@ Baixe o pacote correspondente ao seu sistema na página de [**Releases**](https:
 | Plataforma | Formato | Tamanho aprox. | Observações |
 |---|---|---|---|
 | **Windows 10 / 11 (x64)** | `.exe` (NSIS) / `.msi` | ~6,3 MB (`.exe`); o `.msi` tem cerca de 1 MB a mais | Usa o WebView2 nativo do sistema (baixa automaticamente na instalação caso ausente). |
-| **Ubuntu / Debian (x64)** | `.deb` | ~5,7 MB | Instala dependências (`libwebkit2gtk-4.1-0`, `libgtk-3-0`) e atalho automaticamente. |
-| **Fedora / RHEL / openSUSE (x64)** | `.rpm` | ~5,7 MB | Integração nativa via `dnf` / `zypper` com bibliotecas do sistema. |
-| **Linux universal (x64)** | `.AppImage` | ~6,0 MB | Portátil; verifica dependências de WebKitGTK no `AppRun` antes de iniciar. |
+| **Ubuntu / Debian (x64)** | `.deb` | ~5,8 MB | Instala dependências (`libwebkit2gtk-4.1-0`, `libgtk-3-0`) e atalho automaticamente. |
+| **Fedora / RHEL / openSUSE (x64)** | `.rpm` | ~5,8 MB | Integração nativa via `dnf` / `zypper` com bibliotecas do sistema. |
+| **Linux universal (x64)** | `.AppImage` | ~6,1 MB | Portátil; verifica dependências de WebKitGTK no `AppRun` antes de iniciar. |
 | **Linux Flatpak** | Manifesto Flatpak | — | Construção isolada sem permissão de rede em [`flatpak/`](flatpak/README.md). |
 
 Cada release acompanha o arquivo `SHA256SUMS` para verificação de integridade (`sha256sum -c SHA256SUMS`).
