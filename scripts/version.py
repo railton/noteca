@@ -34,8 +34,8 @@ def stale_docs(version: str) -> list[str]:
     # Versões do app (0.2.1, v0.1.3); números como 5.958.164 (bytes) não casam.
     mention = re.compile(r"(?<![\d.])v?(\d\.\d{1,2}\.\d{1,2})(?![\d]|\.\d)")
     # Versão vigente do kit visual, declarada no AGENTS.md ("Starter Kit v3").
-    agents = (root / "AGENTS.md").read_text(encoding="utf-8")
-    kit = re.search(r"Starter Kit v(\d+)", agents)
+    agents = root / "AGENTS.md"
+    kit = re.search(r"Starter Kit v(\d+)", agents.read_text(encoding="utf-8")) if agents.is_file() else None
     kit_mention = re.compile(r"\b(?:Starter|Brand) Kit v(\d+)", re.I)
     files = [root / "README.md", root / "CONTRIBUTING.md"]
     files += sorted((root / "docs").glob("*.md")) + sorted((root / "flatpak").glob("*.md"))

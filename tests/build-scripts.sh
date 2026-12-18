@@ -11,7 +11,8 @@ mkdir -p version/scripts version/src-tauri
 cp "$root/scripts/version.py" version/scripts/
 cp "$root/package.json" version/
 cp "$root/src-tauri/Cargo.lock" "$root/src-tauri/Cargo.toml" "$root/src-tauri/tauri.conf.json" version/src-tauri/
-python3 version/scripts/version.py 1.2.3
+python3 version/scripts/version.py 1.2.3 2>alert.txt
+grep -q "ALERTA DE RELEASE" alert.txt
 test "$(python3 version/scripts/version.py)" = 1.2.3
 if python3 version/scripts/version.py 1x2x3 2>/dev/null; then exit 1; fi
 cp "$root/src-tauri/Cargo.lock" version/src-tauri/
