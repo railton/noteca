@@ -186,6 +186,7 @@ export function App() {
     document.addEventListener("click", outside);
     let unlisten: (() => void) | undefined;
     let unlistenQuit: (() => void) | undefined;
+    let disposed = false;
     if (isTauri()) {
       const w = getCurrentWindow();
       let closing = false;
@@ -205,35 +206,40 @@ export function App() {
           }
         });
       };
-      w.onCloseRequested((e) => {
-        e.preventDefault();
-        if (!quitting && useWorkspace.getState().prefs.trayClose) {
-          if (closing) return;
-          closing = true;
-          void closeAfterWork(async () => {
-            const hidden = await file("hideToTray");
-            if (!hidden) await file("quit").catch(() => w.destroy());
-          }).finally(() => {
-            closing = false;
-          });
-          return;
-        }
-        destroyWindow();
-      })
-        .then((fn) => {
-          unlisten = fn;
-        })
-        .catch(report);
-      listen("noteca-quit", () => {
-        quitting = true;
-        destroyWindow();
-      })
-        .then((fn) => {
-          unlistenQuit = fn;
+      void Promise.all([
+        listen("noteca-close-requested", () => {
+          if (!quitting && useWorkspace.getState().prefs.trayClose) {
+            if (closing) return;
+            closing = true;
+            void closeAfterWork(async () => {
+              const hidden = await file("hideToTray");
+              if (!hidden) await file("quit").catch(() => w.destroy());
+            }).finally(() => {
+              closing = false;
+            });
+            return;
+          }
+          destroyWindow();
+        }),
+        listen("noteca-quit", () => {
+          quitting = true;
+          destroyWindow();
+        }),
+      ])
+        .then(([offClose, offQuit]) => {
+          if (disposed) {
+            offClose();
+            offQuit();
+            return;
+          }
+          unlisten = offClose;
+          unlistenQuit = offQuit;
+          return file("frontendReady");
         })
         .catch(report);
     }
     return () => {
+      disposed = true;
       unlisten?.();
       unlistenQuit?.();
       media.onchange = null;

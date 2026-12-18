@@ -68,6 +68,7 @@ type Files = {
   cleanUnusedImages: CleanupResult;
   trayInfo: TrayInfo;
   hideToTray: boolean;
+  frontendReady: null;
   quit: null;
   cancelQuit: null;
   checkBackup: { issues: Problem[] };

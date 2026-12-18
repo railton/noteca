@@ -43,7 +43,12 @@ test.beforeEach(async ({ page }) => {
             };
           }
           if (input.kind === "hideToTray") return true;
-          if (input.kind === "quit" || input.kind === "cancelQuit") return null;
+          if (
+            input.kind === "frontendReady" ||
+            input.kind === "quit" ||
+            input.kind === "cancelQuit"
+          )
+            return null;
           if (input.kind === "cleanUnusedImages")
             return {
               removed: 1,

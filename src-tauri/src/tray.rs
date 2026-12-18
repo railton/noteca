@@ -39,6 +39,7 @@ struct Config {
 pub struct TrayState {
     config: Mutex<Config>,
     quitting: AtomicBool,
+    frontend_ready: AtomicBool,
 }
 
 impl Default for TrayState {
@@ -46,7 +47,14 @@ impl Default for TrayState {
         Self {
             config: Mutex::new(Config::default()),
             quitting: AtomicBool::new(false),
+            frontend_ready: AtomicBool::new(false),
         }
+    }
+}
+
+pub fn mark_frontend_ready(app: &AppHandle) {
+    if let Some(state) = app.try_state::<TrayState>() {
+        state.frontend_ready.store(true, Ordering::SeqCst);
     }
 }
 
@@ -513,6 +521,18 @@ pub fn info(app: &AppHandle) -> Value {
 
 pub fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
     match event {
+        WindowEvent::CloseRequested { api, .. } if window.label() == "main" => {
+            let app = window.app_handle();
+            let ready = app
+                .try_state::<TrayState>()
+                .is_some_and(|s| s.frontend_ready.load(Ordering::SeqCst));
+            if ready {
+                api.prevent_close();
+                let _ = window.emit("noteca-close-requested", ());
+            } else {
+                quit_now_on_main(app);
+            }
+        }
         WindowEvent::Resized(_) => {
             if window.is_minimized().unwrap_or(false) {
                 maybe_hide_on_minimize(window.app_handle());

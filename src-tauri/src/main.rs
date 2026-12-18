@@ -40,6 +40,7 @@ enum Request {
     CleanUnusedImages,
     TrayInfo,
     HideToTray,
+    FrontendReady,
     Quit,
     CancelQuit,
     OpenData,
@@ -239,6 +240,10 @@ fn dispatch(app: AppHandle, storage: &Mutex<Storage>, input: Request) -> Result<
         Request::CleanUnusedImages => storage_info::clean_unused(&root()?, &lock()?.db),
         Request::TrayInfo => Ok(tray::info(&app)),
         Request::HideToTray => Ok(json!(tray::hide_to_tray(&app))),
+        Request::FrontendReady => {
+            tray::mark_frontend_ready(&app);
+            Ok(Value::Null)
+        }
         Request::Quit => {
             tray::quit_now(&app);
             Ok(Value::Null)
