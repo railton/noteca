@@ -10,9 +10,11 @@
 .header {
   padding: 20px var(--pad) 14px;
 }
+/* Título fluido: 32 px no painel largo, encolhe com o editor e só passa
+   para a linha de cima dos ícones abaixo de 440 px de painel. */
 .titleInput {
   border: 0;
-  font-size: var(--nt-font-heading);
+  font-size: clamp(20px, 4.4cqw, var(--nt-font-heading));
   font-weight: 700;
   letter-spacing: -0.02em;
   padding: 0;
@@ -320,9 +322,6 @@
   .header {
     padding-inline: 14px;
   }
-  .titleInput {
-    font-size: 22px;
-  }
 }
 .dimensions {
   display: grid;
@@ -590,9 +589,6 @@
   .header > :global(.row) {
     gap: 1px;
   }
-  .titleInput {
-    font-size: 21px;
-  }
   .find,
   .resize {
     padding-inline: 10px;
@@ -662,13 +658,14 @@
 .titleInput:not(:focus) {
   text-overflow: ellipsis;
 }
-@container (max-width: 540px) {
+@container (max-width: 440px) {
   .header > :global(.row) {
     flex-wrap: wrap;
     justify-content: flex-end;
   }
   .titleInput {
     flex-basis: 100%;
+    font-size: 22px;
   }
   .header {
     padding-block: 10px 8px;

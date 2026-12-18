@@ -64,7 +64,13 @@
   padding: 0;
   margin: 0;
   flex: none;
-  accent-color: var(--nt-accent);
+  accent-color: var(--nt-checkbox);
+}
+
+/* O foco aparece na linha inteira (.toggle:focus-within); o anel interno
+   sobreposto ao checkbox nativo deformava o controle no WebKitGTK. */
+.toggle input:focus-visible {
+  outline: none;
 }
 
 .actionRow {

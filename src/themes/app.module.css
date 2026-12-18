@@ -182,6 +182,12 @@
   + :global(.item)::before {
   display: none;
 }
+/* A prévia de arraste do WebView é uma foto do botão: ele herda fundo e
+   raio da linha para a prévia não sair transparente (ilegível no escuro). */
+.notes :global(.item) button:first-child[draggable="true"] {
+  background: inherit;
+  border-radius: var(--nt-radius-selection);
+}
 .notes :global(.item) button:first-child {
   align-items: flex-start;
   gap: 10px;
