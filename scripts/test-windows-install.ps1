@@ -12,6 +12,8 @@ function Invoke-Installer([string]$File, [string]$Arguments) {
 }
 
 function Test-NotecaWindow([string]$Executable) {
+    $traceFile = Join-Path $env:RUNNER_TEMP ("noteca-trace-" + [guid]::NewGuid().ToString('N') + ".log")
+    $env:NOTECA_TRACE_FILE = $traceFile
     $app = Start-Process -FilePath $Executable -PassThru
     try {
         for ($i = 0; $i -lt 60; $i++) {
@@ -23,14 +25,17 @@ function Test-NotecaWindow([string]$Executable) {
                 $exited = $closed -and $app.WaitForExit(15000)
                 if (-not $exited) {
                     $app.Refresh()
-                    throw "Falha ao fechar a janela (CloseMainWindow=$closed, MainWindowHandle=$($app.MainWindowHandle), Title='$($app.MainWindowTitle)', Responding=$($app.Responding), HasExited=$($app.HasExited))."
+                    $trace = if (Test-Path $traceFile) { (Get-Content $traceFile -Raw).Trim() -replace '\r?\n', '; ' } else { '<vazio>' }
+                    throw "Falha ao fechar a janela (CloseMainWindow=$closed, MainWindowHandle=$($app.MainWindowHandle), Title='$($app.MainWindowTitle)', Responding=$($app.Responding), HasExited=$($app.HasExited), Trace='$trace')."
                 }
                 return
             }
         }
         throw 'A janela da Noteca não apareceu em 30 segundos.'
     } finally {
+        Remove-Item Env:NOTECA_TRACE_FILE -ErrorAction SilentlyContinue
         if (-not $app.HasExited) { $app.Kill() }
+        Remove-Item -LiteralPath $traceFile -Force -ErrorAction SilentlyContinue
     }
 }
 
