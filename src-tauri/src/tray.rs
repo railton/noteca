@@ -210,6 +210,13 @@ pub fn hide_to_tray(app: &AppHandle) -> bool {
     rx.recv_timeout(Duration::from_secs(2)).unwrap_or(false)
 }
 
+fn force_exit_fallback() {
+    std::thread::spawn(|| {
+        std::thread::sleep(Duration::from_secs(1));
+        std::process::exit(0);
+    });
+}
+
 fn quit_now_on_main(app: &AppHandle) {
     if let Some(state) = app.try_state::<TrayState>() {
         state.quitting.store(true, Ordering::SeqCst);
@@ -218,6 +225,7 @@ fn quit_now_on_main(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.destroy();
     }
+    force_exit_fallback();
     app.exit(0);
 }
 
@@ -513,6 +521,7 @@ pub fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
         WindowEvent::Destroyed if window.label() == "main" => {
             let app = window.app_handle();
             let _ = app.remove_tray_by_id(TRAY_ID);
+            force_exit_fallback();
             app.exit(0);
         }
         _ => {}

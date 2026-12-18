@@ -1,4 +1,4 @@
-# Apenas para a VM descartável do GitHub Actions.
+﻿# Apenas para a VM descartável do GitHub Actions.
 $ErrorActionPreference = 'Stop'
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows') {
     throw 'Execute apenas em um runner Windows hospedado pelo GitHub.'
@@ -19,8 +19,11 @@ function Test-NotecaWindow([string]$Executable) {
             $app.Refresh()
             if ($app.HasExited) { throw 'O aplicativo encerrou durante a abertura.' }
             if ($app.MainWindowHandle -ne 0 -and $app.MainWindowTitle -like '*Noteca*') {
-                if (-not $app.CloseMainWindow() -or -not $app.WaitForExit(15000)) {
-                    throw 'Falha ao fechar a janela.'
+                $closed = $app.CloseMainWindow()
+                $exited = $closed -and $app.WaitForExit(15000)
+                if (-not $exited) {
+                    $app.Refresh()
+                    throw "Falha ao fechar a janela (CloseMainWindow=$closed, MainWindowHandle=$($app.MainWindowHandle), Title='$($app.MainWindowTitle)', Responding=$($app.Responding), HasExited=$($app.HasExited))."
                 }
                 return
             }
