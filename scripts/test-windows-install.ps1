@@ -22,8 +22,10 @@ function Test-NotecaWindow([string]$Executable) {
                 for ($attempt = 0; $attempt -lt 15; $attempt++) {
                     $app.Refresh()
                     if ($app.HasExited) { return }
-                    $closed = $app.CloseMainWindow()
-                    if ($closed -and $app.WaitForExit(1000)) { return }
+                    if ($app.MainWindowHandle -ne 0) {
+                        [void]$app.CloseMainWindow()
+                    }
+                    if ($app.WaitForExit(1000)) { return }
                 }
                 $app.Refresh()
                 throw "Falha ao fechar a janela (MainWindowHandle=$($app.MainWindowHandle), Title='$($app.MainWindowTitle)', Responding=$($app.Responding), HasExited=$($app.HasExited))."
