@@ -1463,7 +1463,7 @@ mod tests {
     }
 
     #[test]
-    fn phase4_favorites_tags_archive_trash_and_history() -> Result<()> {
+    fn optional_features_favorites_tags_archive_trash_and_history() -> Result<()> {
         let mut db = Connection::open_in_memory()?;
         init(&mut db)?;
         let p = act(&mut db, json!({"op":"project","name":"Pessoal"}));

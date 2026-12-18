@@ -217,7 +217,7 @@ const ptBR = {
   imageEmpty: "A imagem da área de transferência está vazia.",
   imageTooLargeRaw: "A imagem excede o limite de 10 MB.",
   imageInvalidFormat: "Formato de imagem inválido.",
-  // Phase 4 — Organization & History
+  // Recursos opcionais: organização e histórico
   featuresTitle: "Recursos opcionais",
   featuresDesc:
     "Desative os recursos que não usa para mantê-los ocultos nos menus e na barra lateral. Seus dados não são apagados.",
@@ -505,7 +505,7 @@ const en: Messages = {
   imageEmpty: "The clipboard image is empty.",
   imageTooLargeRaw: "The image exceeds the 10 MB limit.",
   imageInvalidFormat: "Invalid image format.",
-  // Phase 4 — Organization & History
+  // Recursos opcionais: organização e histórico
   featuresTitle: "Optional features",
   featuresDesc:
     "Turn off features you don't use to hide them from menus and the sidebar. Your data is never deleted.",

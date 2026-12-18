@@ -26,13 +26,17 @@ for filename in ["package.json", "src-tauri/tauri.conf.json", "src-tauri/Cargo.t
 
 
 def stale_docs(version: str) -> list[str]:
-    """Linhas dos .md que citam outra versão, ou títulos "em preparação", para a revisão da release.
+    """Linhas dos .md que citam outra versão do app ou do kit visual, ou títulos "em preparação".
 
-    Ficam de fora as seções de histórico (títulos "### X.Y.Z publicada" do Roadmap do README e títulos
-    que começam com "Histórico") e o registro em docs/IMPLEMENTATION_PLAN.md.
+    Ficam de fora os registros de histórico: CHANGELOG.md, docs/IMPLEMENTATION_PLAN.md e as seções
+    com títulos que começam com "Histórico" ou "### X.Y.Z publicada".
     """
     # Versões do app (0.2.1, v0.1.3); números como 5.958.164 (bytes) não casam.
     mention = re.compile(r"(?<![\d.])v?(\d\.\d{1,2}\.\d{1,2})(?![\d]|\.\d)")
+    # Versão vigente do kit visual, declarada no AGENTS.md ("Starter Kit v3").
+    agents = (root / "AGENTS.md").read_text(encoding="utf-8")
+    kit = re.search(r"Starter Kit v(\d+)", agents)
+    kit_mention = re.compile(r"\b(?:Starter|Brand) Kit v(\d+)", re.I)
     files = [root / "README.md", root / "CONTRIBUTING.md"]
     files += sorted((root / "docs").glob("*.md")) + sorted((root / "flatpak").glob("*.md"))
     found = []
@@ -54,6 +58,8 @@ def stale_docs(version: str) -> list[str]:
             if history:
                 continue
             others = [v for v in mention.findall(line) if v != version]
+            if kit:
+                others += [f"kit v{v}" for v in kit_mention.findall(line) if v != kit[1]]
             pending = line.startswith("#") and re.search(r"em preparação|em desenvolvimento", line, re.I)
             if others or pending:
                 found.append(f"  {path.relative_to(root)}:{number}: {line.strip()[:120]}")
@@ -65,8 +71,9 @@ if args.version:
         path.write_text(text, encoding="utf-8")
     lines = stale_docs(version)
     print(
-        "\nALERTA DE RELEASE: revise os .md (README, CONTRIBUTING, docs/, flatpak/) e não deixe informação antiga."
-        + ("\nLinhas que citam outra versão ou \"em preparação\"; confira se ainda valem:\n" + "\n".join(lines) if lines else ""),
+        "\nALERTA DE RELEASE: releia tudo (README, CONTRIBUTING, AGENTS, docs/, flatpak/ e metainfo) e não deixe"
+        " versão antiga citada como atual: app, kit visual, marca, ferramentas, runtimes, tamanhos, capturas e links."
+        + ("\nLinhas suspeitas (outra versão do app ou do kit, ou \"em preparação\"):\n" + "\n".join(lines) if lines else ""),
         file=sys.stderr,
     )
 print(version)

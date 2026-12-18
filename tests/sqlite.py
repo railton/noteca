@@ -34,7 +34,7 @@ assert db.execute("select body,revision from notes").fetchone()==('Recuperação
 assert not search('antigo')
 print('Recuperação de rascunho e proteção contra revisão obsoleta OK')
 
-# Migração 002 (Fase 4: favoritos, tags, arquivo, lixeira e histórico).
+# Migração 002 (recursos opcionais: favoritos, tags, arquivo, lixeira e histórico).
 db.executescript(Path('src-tauri/migrations/002.sql').read_text())
 assert db.execute('pragma user_version').fetchone()[0] == 2
 db.execute("update notes set pinned=1, archived_at='2026-01-01T00:00:00Z' where id='n'")
@@ -45,4 +45,4 @@ assert db.execute('pragma foreign_key_check').fetchall() == []
 db.execute("delete from notes where id='n'")
 assert db.execute("select count(*) from note_tags").fetchone()[0] == 0
 assert db.execute("select count(*) from note_versions").fetchone()[0] == 0
-print('Migração 002 (Fase 4) OK')
+print('Migração 002 (recursos opcionais) OK')

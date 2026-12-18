@@ -278,3 +278,10 @@ Mudanças:
 - Release publicada pela run `50394947790`: os cinco pacotes conferem com o `SHA256SUMS` (AppImage 6.093.304, DEB 5.816.940, RPM 5.823.294, EXE 6.312.754 e MSI 7.372.800 bytes). O `latest.json` traz `linux-x86_64`, `windows-x86_64-nsis`, `windows-x86_64-msi` e `windows-x86_64`, com as assinaturas iguais às dos `.sig`, e `releases/latest/download/latest.json` já serve a 0.2.1. Tamanhos do README atualizados (DEB e RPM ~5,8 MB, AppImage ~6,1 MB).
 - Desinstalação conferida no código do empacotador (`tauri-bundler` 2.11.1): o MSI remove só a pasta do programa; o desinstalador NSIS apaga `%LOCALAPPDATA%\app.noteca.desktop` apenas se a opção de apagar os dados for marcada (desmarcada por padrão). O texto da release orienta quem ficou com duas instalações.
 - A atualização de ponta a ponta de uma 0.2.0 instalada pelo MSI só pode ser conferida numa máquina Windows.
+
+## Revisão da documentação após a 0.2.1
+
+- Histórico de versões movido do Roadmap do README para o `CHANGELOG.md`, com a data de cada tag; o README aponta para ele e para as Releases.
+- Fases do Roadmap renumeradas em ordem de execução: 1 MVP (igual), 2 Distribuição, idiomas e atualizações (era 1.5), 3 Organização avançada (era 4), 4 Backup em nuvem (era 2) e 5 Notas protegidas (era 3). As seções antigas deste plano mantêm a numeração da época. Comentários e nomes de testes deixaram de citar "fase 4" (`tests/optional-features.test.tsx`, teste E2E, `tests/sqlite.py`, `database.rs`, `i18n`).
+- `docs/BRAND.md` sincronizado com `starter-kit/docs/BRAND.md`: a identidade (Proposta 2) é a mesma do kit v3, com logo e ícones idênticos aos do kit (conferido byte a byte); os caminhos antigos do Brand Kit v2 saíram. O README deixou de chamar o guia de "Brand Kit v2".
+- Alerta de release ampliado para "revisar tudo": versões do app, do kit visual e da marca, ferramentas e runtimes, tamanhos, capturas, links e pendências. O `version.py` passou a apontar também menções a outra versão do kit (`Starter Kit vN`, `Brand Kit vN`), comparadas com a versão declarada no `AGENTS.md`.

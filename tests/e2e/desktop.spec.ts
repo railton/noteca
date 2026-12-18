@@ -581,7 +581,7 @@ test("detecta idioma em inglês do SO e permite alternar nas configurações", a
   }
 });
 
-test("fase 4: favoritos, tags, histórico, lixeira e ocultar recursos nas configurações", async ({
+test("recursos opcionais: favoritos, tags, histórico, lixeira e ocultar recursos nas configurações", async ({
   page,
 }) => {
   await page.locator(".tiptap").fill("Primeira versão");
